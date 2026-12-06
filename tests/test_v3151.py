@@ -54,7 +54,40 @@ def migration():
     check("config ที่เก็บรหัสเดิม → ได้รหัสใหม่", out[1:2] == ["1"], (r.stdout + r.stderr)[-300:])
     check("รหัสที่ตั้งเองเป็นค่าอื่น → ไม่ถูกแตะ", out[2:3] == ["1"], (r.stdout + r.stderr)[-300:])
     src = (APP / "backend" / "config.py").read_text(encoding="utf-8")
+    prev_release()
     check("config.py เก็บรหัสเดิมเป็น sha256 เท่านั้น", "OLD_HUB_TOKEN_SHA256" in src and "OLD_HUB_TOKEN =" not in src)
+
+
+def prev_release():
+    """sha256 ที่ฝังต้องตรงกับรหัสฝังของรุ่น 3.15.0 จริง (อ่านจาก zip ในรีโป ไม่ใส่รหัสเดิมลงแพ็กเกจ)"""
+    import re
+    import zipfile
+    z = ROOT / "CRIMES_AUTO_update_v3.15.0.zip"
+    if not z.exists():
+        check("มี zip รุ่น 3.15.0 ในรีโปสำหรับตรวจรหัสเดิม", False, str(z))
+        return
+    with zipfile.ZipFile(z) as zf:
+        src = zf.read("CRIMES_AUTO_update/app/backend/config.py").decode("utf-8")
+    m = re.search(r'DEFAULT_HUB_TOKEN = "" if os.environ.get\("CRIMES_NO_DEFAULT_HUB"\) else "([^"]*)"', src)
+    check("อ่านรหัสฝังของรุ่น 3.15.0 ได้", bool(m))
+    if not m:
+        return
+    old = m.group(1)
+    env = dict(os.environ, CRIMES_DATA_DIR=str(TEST_DATA / "prev"), CRIMES_UPLOAD_DIR=str(TEST_DATA / "prev_up"),
+               OLD_TOK=old)
+    env.pop("CRIMES_NO_DEFAULT_HUB", None)
+    code = ("import sys, os, hashlib;"
+            f"sys.path.insert(0, {json.dumps(str(APP))}); sys.path.insert(0, {json.dumps(str(APP / 'backend'))});"
+            "import config, db, auth; db.init_db(); old = os.environ['OLD_TOK'];"
+            "print(int(hashlib.sha256(old.encode()).hexdigest() in config.OLD_HUB_TOKEN_SHA256));"
+            "auth.load_config(); auth.update_config(hub_url=config.DEFAULT_HUB_URL, hub_token=old);"
+            "print(int(auth.load_config()['hub_token'] == config.DEFAULT_HUB_TOKEN != old))")
+    r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60)
+    out = r.stdout.split()
+    check("sha256 ที่ฝังตรงกับรหัสฝังของรุ่น 3.15.0", out[:1] == ["1"], r.stderr[-300:])
+    check("config ที่เก็บรหัสของรุ่น 3.15.0 จริง → ได้รหัสใหม่", out[1:2] == ["1"], r.stderr[-300:])
+    pkg = (APP / "backend" / "config.py").read_text(encoding="utf-8") + (APP / "backend" / "auth.py").read_text(encoding="utf-8")
+    check("แพ็กเกจใหม่ไม่มีรหัสเดิมเป็นข้อความ", old not in pkg)
 
 
 GAS_RUNNER = r"""
@@ -85,6 +118,7 @@ def gas():
     g = (ROOT / "tools" / "hub_gas.js").read_text(encoding="utf-8")
     check("ตรวจลายเซ็นทั้ง POST และ GET ผ่าน _sigOk", "!_sigOk(sig, body)" in g and "!_sigOk(sig, 'board:' + ym)" in g)
     check("HUB_TOKEN_PREV ในรีโปว่าง", "var HUB_TOKEN_PREV = '';" in g)
+    check("ADMIN_TOKEN ต้องต่างจากทั้ง HUB_TOKEN และ HUB_TOKEN_PREV", "ADMIN_TOKEN !== HUB_TOKEN && ADMIN_TOKEN !== HUB_TOKEN_PREV" in g)
     if not shutil.which("node"):
         check("ต้องมี node เพื่อรันสคริปต์ศูนย์กลาง", False, "ไม่พบ node")
         return

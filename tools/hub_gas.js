@@ -629,7 +629,7 @@ function _sigOk(sig, text) {
 
 /** ADMIN_TOKEN ถูกตั้งแล้วหรือยัง — ค่าตั้งต้น หรือซ้ำกับ HUB_TOKEN = ยังไม่ตั้ง (ไม่รับลายเซ็นผู้ดูแลเลย) */
 function _adminReady() {
-  return ADMIN_TOKEN !== 'เปลี่ยนรหัสผู้ดูแลนี้ก่อนใช้งานจริง' && ADMIN_TOKEN !== HUB_TOKEN && ADMIN_TOKEN.length >= 8;
+  return ADMIN_TOKEN !== 'เปลี่ยนรหัสผู้ดูแลนี้ก่อนใช้งานจริง' && ADMIN_TOKEN !== HUB_TOKEN && ADMIN_TOKEN !== HUB_TOKEN_PREV && ADMIN_TOKEN.length >= 8;
 }
 
 /** เทียบแบบไม่หลุดข้อมูลจากเวลาที่ใช้เปรียบเทียบ */
