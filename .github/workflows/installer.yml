@@ -3,8 +3,9 @@ name: installer
 # สร้างชุดติดตั้งตัวเต็ม (Python runtime + Chromium + โปรแกรมรุ่นล่าสุดตาม update-manifest.json) แบบกดสั่งเอง
 # รหัสเริ่มติดตั้ง/รหัสบัญชีเริ่มต้นมาจาก repository secrets เท่านั้น (Settings → Secrets → Actions):
 #   INSTALLER_GATE_PASSWORD · INSTALLER_SEED_PASSWORD
-# ผลลัพธ์เป็น artifact ของ run นี้ (เก็บ 7 วัน) — รีโปนี้เป็นสาธารณะ: ใครที่ล็อกอิน GitHub ก็ดาวน์โหลด artifact ได้
-# จึงควรใช้เฉพาะเมื่อจำเป็น และตั้งรหัสให้เดายาก · ทางเลือกที่ปิดกว่า: รัน tools/build_installer.py บนเครื่องผู้ดูแลเอง
+# ผลลัพธ์: artifact ของ run นี้ (เก็บ 7 วัน) และแนบถาวรใน GitHub Release แท็ก setup-vX.Y.Z (รุ่นตาม update-manifest.json)
+# รันซ้ำรุ่นเดิม = ไฟล์ใน Release เดิมถูกแทนที่ · ใครเข้ารีโปได้ก็ดาวน์โหลดได้ — ถ้ารีโปกลับเป็นสาธารณะ ไฟล์ใน Release
+# จะเปิดให้ทุกคนทันที (ชุดติดตั้งมีบัญชีเริ่มต้นฝังอยู่) ต้องลบ Release ก่อน · ตั้งรหัสให้เดายาก
 on:
   workflow_dispatch:
     inputs:
@@ -12,6 +13,9 @@ on:
         description: "บันทึกประกอบ (ไม่บังคับ)"
         required: false
         default: ""
+
+permissions:
+  contents: write   # สร้าง/อัปเดต GitHub Release เพื่อแนบชุดติดตั้ง
 
 jobs:
   build:
@@ -45,3 +49,18 @@ jobs:
             dist/*.sha256
           retention-days: 7
           if-no-files-found: error
+      - name: แนบชุดติดตั้งไว้ใน GitHub Release ของรุ่นนี้ (เก็บถาวร ไม่หมดอายุ)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTE: ${{ inputs.note }}
+        run: |
+          ver=$(python -c "import json;print(json.load(open('update-manifest.json'))['version'])")
+          tag="setup-v$ver"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.zip dist/*.sha256 --clobber
+          else
+            gh release create "$tag" dist/*.zip dist/*.sha256 --target "$GITHUB_SHA" \
+              --title "CRIMES AUTO ชุดติดตั้ง v$ver" \
+              --notes "ชุดติดตั้งตัวเต็ม (Python runtime + Chromium + โปรแกรม v$ver) สำหรับติดตั้งเครื่องใหม่ · $NOTE"
+          fi
