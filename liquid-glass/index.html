@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="th" data-lg-tier="1" data-lg-motion="on" data-lg-refraction="on" data-lg-transparency="normal" data-lg-contrast="normal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Liquid Glass Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=Noto+Sans+Thai:wght@400..700&amp;display=swap">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/glass.css">
+<link rel="stylesheet" href="css/controls.css">
+<link rel="stylesheet" href="css/player.css">
+<link rel="stylesheet" href="css/charts.css">
+<link rel="stylesheet" href="css/lens.css">
+<script defer src="js/spring.js"></script>
+<script defer src="js/refraction.js"></script>
+<script defer src="js/controls.js"></script>
+<script defer src="js/player.js"></script>
+<script defer src="js/charts.js"></script>
+<script defer src="js/lens.js"></script>
+<script defer src="js/app.js"></script>
+</head>
+<body>
+<a class="lg-skip" href="#main">ข้ามไปยังเนื้อหาหลัก</a>
+
+<!-- พื้นหลัง: ชั้น fixed + แสงเบลอ (orb) + รายละเอียดคมให้เห็นการหักเห -->
+<div class="lg-bg" aria-hidden="true">
+  <i class="lg-bg__orb lg-bg__orb--a"></i>
+  <i class="lg-bg__orb lg-bg__orb--b"></i>
+  <i class="lg-bg__orb lg-bg__orb--c"></i>
+  <i class="lg-bg__orb lg-bg__orb--d"></i>
+  <i class="lg-bg__orb lg-bg__orb--e"></i>
+  <svg class="lg-bg__detail" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+    <g fill="none" stroke="#fff" stroke-opacity=".16">
+      <circle cx="1180" cy="250" r="120"/><circle cx="1180" cy="250" r="168"/><circle cx="1180" cy="250" r="216" stroke-opacity=".09"/>
+      <circle cx="250" cy="760" r="90"/><circle cx="250" cy="760" r="140" stroke-opacity=".09"/>
+      <path d="M0 620 C 300 560 520 700 820 640 S 1350 520 1600 600" stroke-opacity=".12"/>
+      <path d="M0 660 C 300 600 520 740 820 680 S 1350 560 1600 640" stroke-opacity=".07"/>
+    </g>
+    <g fill="#fff">
+      <circle cx="980" cy="120" r="2.2" fill-opacity=".55"/><circle cx="1420" cy="430" r="1.6" fill-opacity=".45"/>
+      <circle cx="640" cy="300" r="1.8" fill-opacity=".4"/><circle cx="120" cy="180" r="2" fill-opacity=".5"/>
+      <circle cx="860" cy="880" r="2.4" fill-opacity=".45"/><circle cx="1500" cy="860" r="1.6" fill-opacity=".4"/>
+      <circle cx="420" cy="520" r="1.4" fill-opacity=".35"/><circle cx="1290" cy="690" r="2" fill-opacity=".45"/>
+    </g>
+  </svg>
+</div>
+
+<!-- ไอคอน (inline SVG sprite) -->
+<svg class="lg-sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19.5h16M6.5 16V11m5 5V6.5m5 9.5v-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-shapes" viewBox="0 0 24 24"><rect x="3.8" y="3.8" width="7.4" height="7.4" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16.8" cy="7.5" r="3.7" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.8" y="12.8" width="16.4" height="7.4" rx="3.7" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v5.2L5.2 18a1.8 1.8 0 0 0 1.6 2.6h10.4a1.8 1.8 0 0 0 1.6-2.6l-5.3-9.3V3.5M7.6 14.5h8.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5.5h3.6v13H7zm6.4 0H17v13h-3.6z" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6.5 5.5v13M18.5 5.5 9 12l9.5 6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M17.5 5.5v13M5.5 5.5 15 12l-9.5 6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="m15.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15" cy="7" r="2.3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2.3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.8" y="4.8" width="16.4" height="14.4" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.8 9.8h16.4M3.8 14.5h16.4M10 9.8v9.4" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 18.5v-13m-5.5 5.5L12 5.5l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5.5v13m-5.5-5.5L12 18.5l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11m0-11-11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.6 4.4 2.1 5.9 6.5 6.5-4.4.6-5.9 2.1-6.5 6.5-.6-4.4-2.1-5.9-6.5-6.5 4.4-.6 5.9-2.1 6.5-6.5zM18.5 15.5c.3 1.9.9 2.5 2.8 2.8-1.9.3-2.5.9-2.8 2.8-.3-1.9-.9-2.5-2.8-2.8 1.9-.3 2.5-.9 2.8-2.8z" fill="currentColor"/></symbol>
+</svg>
+
+<!-- แถบนำทางลอย: ตัวบ่งชี้ (pill) อยู่หลังลิงก์ในลำดับการวาด จึงขยายป้ายใต้มันได้ตอนเป็นเลนส์ -->
+<nav class="lg-nav lg-glass lg-glass--capsule" aria-label="เมนูหลัก" data-lg-nav data-lg-refract data-lg-bezel="12">
+  <div class="lgc-nav__track" data-lg-nav-track>
+    <a class="lgc-nav__link" href="#home" data-lg-nav-link aria-current="true"><svg class="lg-ico" aria-hidden="true"><use href="#i-home"/></svg><span>หน้าแรก</span></a>
+    <a class="lgc-nav__link" href="#dashboard" data-lg-nav-link><svg class="lg-ico" aria-hidden="true"><use href="#i-chart"/></svg><span>แดชบอร์ด</span></a>
+    <a class="lgc-nav__link" href="#components" data-lg-nav-link><svg class="lg-ico" aria-hidden="true"><use href="#i-shapes"/></svg><span>ชิ้นส่วน</span></a>
+    <a class="lgc-nav__link" href="#lab" data-lg-nav-link><svg class="lg-ico" aria-hidden="true"><use href="#i-flask"/></svg><span>ห้องทดลอง</span></a>
+    <span class="lgc-nav__pill lg-drop" data-lg-nav-pill aria-hidden="true"></span>
+  </div>
+</nav>
+
+<main id="main" tabindex="-1">
+
+<!-- ===== ส่วนหัว ===== -->
+<header class="lg-hero lg-band" id="home">
+  <div class="lg-hero__copy">
+    <p class="lg-brand"><svg class="lg-ico" aria-hidden="true"><use href="#i-spark"/></svg>Liquid Glass Lab</p>
+    <h1 class="lg-hero__title">กระจกที่โค้ง หักเหแสง และเด้งตามนิ้ว</h1>
+    <p class="lg-lede">หน้าเว็บตัวอย่างในภาษาการออกแบบ Liquid Glass ของ iOS 26: ขอบกระจกบิดภาพด้านหลังเหมือนเลนส์จริง ปุ่มและแถบเมนูขยับด้วยฟิสิกส์สปริง และทุกอย่างทำด้วย HTML, CSS และ JavaScript ล้วน</p>
+    <div class="lg-hero__actions">
+      <a class="lg-btn lg-glass lg-glass--capsule lg-glass--tinted" href="#dashboard" data-lg-btn data-lg-refract>
+        <svg class="lg-ico" aria-hidden="true"><use href="#i-chart"/></svg><span>ดูแดชบอร์ด</span>
+      </a>
+      <div class="lgc-morph lg-glass lg-glass--capsule" data-lg-morph data-lg-refract>
+        <button type="button" class="lgc-morph__toggle lg-btn-inner" aria-expanded="false" aria-controls="lg-quick" data-lg-morph-toggle>
+          <svg class="lg-ico" aria-hidden="true"><use href="#i-sliders"/></svg><span>ปรับเอฟเฟกต์</span>
+        </button>
+        <div class="lgc-morph__panel" id="lg-quick" role="group" aria-label="ตั้งค่าเอฟเฟกต์ด่วน" hidden data-lg-morph-panel>
+          <div class="lgc-quick">
+            <span class="lgc-quick__label" id="lg-q-motion-l">พื้นหลังเคลื่อนไหว</span>
+            <button type="button" class="lgc-switch" role="switch" aria-checked="true" aria-labelledby="lg-q-motion-l" name="motion" data-lg-switch><span class="lgc-switch__fill" aria-hidden="true"></span><span class="lgc-switch__thumb lg-drop" data-lg-thumb aria-hidden="true"></span></button>
+          </div>
+          <div class="lgc-quick">
+            <span class="lgc-quick__label" id="lg-q-refraction-l">เอฟเฟกต์หักเหแสง</span>
+            <button type="button" class="lgc-switch" role="switch" aria-checked="true" aria-labelledby="lg-q-refraction-l" name="refraction" data-lg-switch><span class="lgc-switch__fill" aria-hidden="true"></span><span class="lgc-switch__thumb lg-drop" data-lg-thumb aria-hidden="true"></span></button>
+          </div>
+          <div class="lgc-quick">
+            <span class="lgc-quick__label" id="lg-q-transparency-l">ลดความโปร่งใส</span>
+            <button type="button" class="lgc-switch" role="switch" aria-checked="false" aria-labelledby="lg-q-transparency-l" name="transparency" data-lg-switch><span class="lgc-switch__fill" aria-hidden="true"></span><span class="lgc-switch__thumb lg-drop" data-lg-thumb aria-hidden="true"></span></button>
+          </div>
+          <button type="button" class="lgc-morph__close" data-lg-morph-close aria-label="ปิดแผงตั้งค่า"><svg class="lg-ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <p class="lg-status" role="status" data-lg-status data-lg-status-tier="1">
+      <span class="lg-status__dot" aria-hidden="true"></span>
+      <span data-lg-status-text>เอฟเฟกต์บนเบราว์เซอร์นี้: กระจกฝ้า (เปิด JavaScript เพื่อดูการหักเหแสง)</span>
+    </p>
+  </div>
+
+  <aside class="lg-spec lg-glass lg-glass--scrim" aria-labelledby="lg-spec-h" data-lg-refract data-lg-bezel="22">
+    <h2 class="lg-spec__title" id="lg-spec-h">สเปกวัสดุ <span class="lg-spec__variant">Regular</span></h2>
+    <dl class="lg-spec__list">
+      <div><dt>เบลอพื้นหลัง</dt><dd>20<small>px</small></dd></div>
+      <div><dt>ความอิ่มสี</dt><dd>180<small>%</small></dd></div>
+      <div><dt>สีเติม (ขาว)</dt><dd>12<small>%</small></dd></div>
+      <div><dt>ขอบใน 1px (ขาว)</dt><dd>35<small>%</small></dd></div>
+    </dl>
+    <p class="lg-spec__note">ขอบกระจกกว้าง <span data-lg-spec-bezel>22</span> px หักเหภาพด้วยกฎของสเนลล์ (ดัชนีหักเห 1.5) · ใต้ข้อความมีชั้นหรี่สีเข้มเพิ่มให้อ่านง่าย · เลนส์ในห้องทดลองเป็นแบบ Clear คือใสและเบลอน้อยกว่า</p>
+  </aside>
+</header>
+
+<!-- ===== แดชบอร์ด ===== -->
+<section class="lg-section lg-band" id="dashboard" aria-labelledby="lg-dash-h" data-lg-spy>
+  <div class="lg-section__head">
+    <h2 id="lg-dash-h">แดชบอร์ดตัวอย่าง: สถานีเพลงออนไลน์</h2>
+    <p class="lg-section__lede">การ์ดข้อมูลใช้กระจกฝ้า ส่วนการหักเหเก็บไว้ให้ชั้นควบคุมที่ลอยอยู่ ตามหลักของ Apple · ตัวเลขทั้งหมดเป็นข้อมูลตัวอย่าง (จำลอง)</p>
+  </div>
+
+  <div class="lg-dash" data-lg-charts>
+    <div class="lg-tiles">
+      <article class="lgv-stat lg-glass lg-glass--scrim" data-lg-stat="listeners">
+        <h3 class="lgv-stat__label">ผู้ฟังต่อวัน (เฉลี่ย)</h3>
+        <p class="lgv-stat__value" data-lg-stat-value>48,210<small> คน</small></p>
+        <p class="lgv-stat__delta" data-lg-stat-delta data-dir="up"><svg class="lg-ico" aria-hidden="true"><use href="#i-up"/></svg>เพิ่มขึ้น 12.4% จาก 30 วันก่อน</p>
+        <svg class="lgv-spark" data-lg-mount="charts:spark" role="img" aria-label="แนวโน้ม 12 สัปดาห์"></svg>
+      </article>
+      <article class="lgv-stat lg-glass lg-glass--scrim" data-lg-stat="hours">
+        <h3 class="lgv-stat__label">ชั่วโมงการฟังรวม</h3>
+        <p class="lgv-stat__value" data-lg-stat-value>312,480<small> ชม.</small></p>
+        <p class="lgv-stat__delta" data-lg-stat-delta data-dir="up"><svg class="lg-ico" aria-hidden="true"><use href="#i-up"/></svg>เพิ่มขึ้น 8.1% จาก 30 วันก่อน</p>
+        <svg class="lgv-spark" data-lg-mount="charts:spark" role="img" aria-label="แนวโน้ม 12 สัปดาห์"></svg>
+      </article>
+      <article class="lgv-stat lg-glass lg-glass--scrim" data-lg-stat="followers">
+        <h3 class="lgv-stat__label">ผู้ติดตามใหม่</h3>
+        <p class="lgv-stat__value" data-lg-stat-value>6,920<small> คน</small></p>
+        <p class="lgv-stat__delta" data-lg-stat-delta data-dir="up"><svg class="lg-ico" aria-hidden="true"><use href="#i-up"/></svg>เพิ่มขึ้น 21.6% จาก 30 วันก่อน</p>
+        <svg class="lgv-spark" data-lg-mount="charts:spark" role="img" aria-label="แนวโน้ม 12 สัปดาห์"></svg>
+      </article>
+      <article class="lgv-stat lg-glass lg-glass--scrim" data-lg-stat="completion">
+        <h3 class="lgv-stat__label">อัตราฟังจนจบเพลง</h3>
+        <p class="lgv-stat__value" data-lg-stat-value>63.5<small>%</small></p>
+        <p class="lgv-stat__delta" data-lg-stat-delta data-dir="down"><svg class="lg-ico" aria-hidden="true"><use href="#i-down"/></svg>ลดลง 1.8 จุด จาก 30 วันก่อน</p>
+        <svg class="lgv-spark" data-lg-mount="charts:spark" role="img" aria-label="แนวโน้ม 12 สัปดาห์"></svg>
+      </article>
+    </div>
+
+    <figure class="lgv-card lgv-card--wide lg-glass lg-glass--scrim" data-lg-chart="daily" aria-labelledby="lg-daily-h">
+      <div class="lgv-card__head">
+        <h3 class="lgv-card__title" id="lg-daily-h" data-lg-chart-title>ยอดการฟังรายวัน 30 วันล่าสุด</h3>
+        <div class="lgv-card__tools">
+          <div class="lgc-seg" role="radiogroup" aria-label="ช่วงเวลา" data-lg-seg>
+            <label class="lgc-seg__opt"><input type="radio" name="chart-range" value="7"><span>7 วัน</span></label>
+            <label class="lgc-seg__opt"><input type="radio" name="chart-range" value="30" checked><span>30 วัน</span></label>
+            <label class="lgc-seg__opt"><input type="radio" name="chart-range" value="90"><span>90 วัน</span></label>
+            <span class="lgc-seg__pill lg-drop" data-lg-thumb aria-hidden="true"></span>
+          </div>
+          <button type="button" class="lgv-viewbtn" aria-pressed="false" data-lg-chart-view>
+            <svg class="lg-ico" aria-hidden="true"><use href="#i-table"/></svg><span>แสดงเป็นตาราง</span>
+          </button>
+        </div>
+      </div>
+      <p class="lgv-card__sub" data-lg-chart-sub>เฉลี่ย 152,400 ครั้งต่อวัน</p>
+      <div class="lgv-plot" data-lg-chart-plot>
+        <svg class="lgv-area" data-lg-mount="charts:area" role="img" aria-labelledby="lg-daily-h"></svg>
+        <div class="lgv-tip" data-lg-mount="charts:tip" role="status" hidden></div>
+        <noscript><p class="lgv-noscript">กราฟนี้ต้องใช้ JavaScript</p></noscript>
+      </div>
+      <div class="lgv-tablewrap" data-lg-chart-table hidden>
+        <table class="lgv-table">
+          <caption class="lg-sr">ยอดการฟังรายวัน (ข้อมูลจำลอง)</caption>
+          <thead><tr><th scope="col">วันที่</th><th scope="col">ยอดการฟัง (ครั้ง)</th></tr></thead>
+          <tbody data-lg-mount="charts:rows"></tbody>
+        </table>
+      </div>
+      <figcaption class="lgv-note">ข้อมูลตัวอย่าง (จำลอง) · ยอดการฟังรวมทุกเพลงต่อวัน</figcaption>
+    </figure>
+
+    <figure class="lgv-card lg-glass lg-glass--scrim" data-lg-chart="top" aria-labelledby="lg-top-h">
+      <h3 class="lgv-card__title" id="lg-top-h" data-lg-chart-title>"แสงเหนือเมือง" นำห่าง 15% ใน 30 วัน</h3>
+      <p class="lgv-card__sub">5 เพลงที่ถูกฟังมากที่สุด (ครั้ง)</p>
+      <ol class="lgv-bars" data-lg-mount="charts:bars">
+        <li class="lgv-bar"><span class="lgv-bar__name">แสงเหนือเมือง<small>วงกระจกใส</small></span><span class="lgv-bar__track"><span class="lgv-bar__fill" style="width:100%"></span></span><span class="lgv-bar__val">412,300</span></li>
+        <li class="lgv-bar"><span class="lgv-bar__name">คลื่นสีคราม<small>ณิชา ลมฟ้า</small></span><span class="lgv-bar__track"><span class="lgv-bar__fill" style="width:86.6%"></span></span><span class="lgv-bar__val">356,900</span></li>
+        <li class="lgv-bar"><span class="lgv-bar__name">ฝนเดือนธันวา<small>The Prism Hours</small></span><span class="lgv-bar__track"><span class="lgv-bar__fill" style="width:72.4%"></span></span><span class="lgv-bar__val">298,400</span></li>
+        <li class="lgv-bar"><span class="lgv-bar__name">เมืองกระจก<small>สายรุ้งกลางคืน</small></span><span class="lgv-bar__track"><span class="lgv-bar__fill" style="width:58.6%"></span></span><span class="lgv-bar__val">241,700</span></li>
+        <li class="lgv-bar"><span class="lgv-bar__name">เที่ยงคืนสีม่วง<small>ภูผา แสงจันทร์</small></span><span class="lgv-bar__track"><span class="lgv-bar__fill" style="width:45.4%"></span></span><span class="lgv-bar__val">187,200</span></li>
+      </ol>
+      <p class="lgv-note">ข้อมูลตัวอย่าง (จำลอง) · 30 วันล่าสุด</p>
+    </figure>
+  </div>
+</section>
+
+<!-- ===== ชุดคอมโพเนนต์ ===== -->
+<section class="lg-section lg-band" id="components" aria-labelledby="lg-comp-h" data-lg-spy>
+  <div class="lg-section__head">
+    <h2 id="lg-comp-h">ชุดคอมโพเนนต์ที่กดได้จริง</h2>
+    <p class="lg-section__lede">ชี้หรือแตะเพื่อดูขอบกระจกบิดภาพแรงขึ้น หัวสวิตช์และตัวเลือกจะกลายเป็นหยดแก้วระหว่างกดหรือลาก</p>
+  </div>
+
+  <div class="lg-comp">
+    <!-- เครื่องเล่นเพลง -->
+    <article class="lgp-card lg-glass lg-glass--scrim" data-lg-player data-lg-refract data-lg-bezel="20" aria-labelledby="lg-player-h">
+      <h3 class="lg-sr" id="lg-player-h">เครื่องเล่นเพลง</h3>
+      <div class="lgp-top">
+        <div class="lgp-cover" data-lg-player-cover aria-hidden="true"></div>
+        <div class="lgp-meta">
+          <p class="lgp-title" data-lg-player-title>แสงเหนือเมือง</p>
+          <p class="lgp-artist" data-lg-player-artist>วงกระจกใส</p>
+          <span class="lg-badge">เดโม ไม่มีเสียง</span>
+        </div>
+      </div>
+      <div class="lgp-viz" data-lg-mount="player:viz" aria-hidden="true"></div>
+      <div class="lgp-seek">
+        <label class="lg-sr" for="lg-player-seek">ตำแหน่งในเพลง</label>
+        <span class="lgc-slider" data-lg-slider>
+          <input class="lgc-slider__input" type="range" id="lg-player-seek" name="player-seek" min="0" max="204" step="1" value="0" aria-valuetext="0:00 จาก 3:24">
+          <span class="lgc-slider__fill" aria-hidden="true"></span>
+          <span class="lgc-slider__thumb lg-drop" data-lg-thumb aria-hidden="true"></span>
+        </span>
+        <div class="lgp-times"><span data-lg-player-time="elapsed">0:00</span><span data-lg-player-time="total">3:24</span></div>
+      </div>
+      <div class="lgp-controls">
+        <button type="button" class="lgp-btn" data-lg-player-act="prev" aria-label="เพลงก่อนหน้า"><svg class="lg-ico" aria-hidden="true"><use href="#i-prev"/></svg></button>
+        <button type="button" class="lgp-btn lgp-btn--main" data-lg-player-act="toggle" aria-label="เล่น"><svg class="lg-ico" aria-hidden="true"><use href="#i-play"/></svg></button>
+        <button type="button" class="lgp-btn" data-lg-player-act="next" aria-label="เพลงถัดไป"><svg class="lg-ico" aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="lgp-volume">
+        <button type="button" class="lgp-btn lgp-btn--small" data-lg-player-act="mute" aria-label="ปิดเสียง" aria-pressed="false"><svg class="lg-ico" aria-hidden="true"><use href="#i-vol"/></svg></button>
+        <label class="lg-sr" for="lg-player-volume">ระดับเสียง</label>
+        <span class="lgc-slider" data-lg-slider>
+          <input class="lgc-slider__input" type="range" id="lg-player-volume" name="player-volume" min="0" max="100" step="1" value="70" aria-valuetext="70%">
+          <span class="lgc-slider__fill" aria-hidden="true"></span>
+          <span class="lgc-slider__thumb lg-drop" data-lg-thumb aria-hidden="true"></span>
+        </span>
+      </div>
+      <p class="lg-sr" aria-live="polite" data-lg-player-status></p>
+    </article>
+
+    <!-- สวิตช์ที่คุมหน้าเว็บ -->
+    <article class="lg-panel lg-glass lg-glass--scrim" aria-labelledby="lg-settings-h">
+      <h3 class="lg-panel__title" id="lg-settings-h">การแสดงผลของหน้านี้</h3>
+      <fieldset class="lg-fieldset" data-lg-settings>
+        <legend class="lg-sr">การแสดงผล</legend>
+        <div class="lgc-row">
+          <span class="lgc-row__text"><span class="lgc-row__label" id="lg-sw-motion-l">พื้นหลังเคลื่อนไหว</span><span class="lgc-row__hint" id="lg-sw-motion-h">ปิดเพื่อหยุดแสงที่ลอยอยู่ด้านหลัง</span></span>
+          <button type="button" class="lgc-switch" role="switch" aria-checked="true" aria-labelledby="lg-sw-motion-l" aria-describedby="lg-sw-motion-h" name="motion" data-lg-switch><span class="lgc-switch__fill" aria-hidden="true"></span><span class="lgc-switch__thumb lg-drop" data-lg-thumb aria-hidden="true"></span></button>
+        </div>
+        <div class="lgc-row">
+          <span class="lgc-row__text"><span class="lgc-row__label" id="lg-sw-refraction-l">เอฟเฟกต์หักเหแสง</span><span class="lgc-row__hint" id="lg-sw-refraction-h" data-lg-refraction-hint>ขอบกระจกบิดภาพด้านหลังเหมือนเลนส์</span></span>
+          <button type="button" class="lgc-switch" role="switch" aria-checked="true" aria-labelledby="lg-sw-refraction-l" aria-describedby="lg-sw-refraction-h" name="refraction" data-lg-switch><span class="lgc-switch__fill" aria-hidden="true"></span><span class="lgc-switch__thumb lg-drop" data-lg-thumb aria-hidden="true"></span></button>
+        </div>
+        <div class="lgc-row">
+          <span class="lgc-row__text"><span class="lgc-row__label" id="lg-sw-transparency-l">ลดความโปร่งใส</span><span class="lgc-row__hint" id="lg-sw-transparency-h">ทำให้กระจกทึบขึ้น อ่านง่ายขึ้น</span></span>
+          <button type="button" class="lgc-switch" role="switch" aria-checked="false" aria-labelledby="lg-sw-transparency-l" aria-describedby="lg-sw-transparency-h" name="transparency" data-lg-switch><span class="lgc-switch__fill" aria-hidden="true"></span><span class="lgc-switch__thumb lg-drop" data-lg-thumb aria-hidden="true"></span></button>
+        </div>
+        <div class="lgc-row">
+          <span class="lgc-row__text"><span class="lgc-row__label" id="lg-sw-contrast-l">เพิ่มความคมชัด</span><span class="lgc-row__hint" id="lg-sw-contrast-h">ขอบชัดขึ้น ตัวอักษรเข้มขึ้น</span></span>
+          <button type="button" class="lgc-switch" role="switch" aria-checked="false" aria-labelledby="lg-sw-contrast-l" aria-describedby="lg-sw-contrast-h" name="contrast" data-lg-switch><span class="lgc-switch__fill" aria-hidden="true"></span><span class="lgc-switch__thumb lg-drop" data-lg-thumb aria-hidden="true"></span></button>
+        </div>
+      </fieldset>
+      <p class="lg-panel__note">ค่าที่เลือกจำไว้ในเบราว์เซอร์นี้เท่านั้น</p>
+    </article>
+
+    <!-- ปุ่ม · ตัวเลือก · แถบเลื่อน -->
+    <article class="lg-panel lg-glass lg-glass--scrim" aria-labelledby="lg-demo-h">
+      <h3 class="lg-panel__title" id="lg-demo-h">ปุ่ม ตัวเลือก และแถบเลื่อน</h3>
+      <div class="lg-demo-buttons">
+        <button type="button" class="lg-btn lg-glass lg-glass--capsule lg-glass--tinted" data-lg-btn data-lg-refract data-lg-demo="save">บันทึก</button>
+        <button type="button" class="lg-btn lg-glass lg-glass--capsule" data-lg-btn data-lg-refract data-lg-demo="share">แชร์</button>
+        <button type="button" class="lg-btn lg-btn--icon lg-glass lg-glass--capsule" data-lg-btn data-lg-refract data-lg-demo="like" aria-label="ถูกใจ" aria-pressed="false"><svg class="lg-ico" aria-hidden="true"><use href="#i-spark"/></svg></button>
+      </div>
+      <p class="lg-panel__note" aria-live="polite" data-lg-demo-out>กดปุ่มแล้วดูการยุบและเด้งกลับ</p>
+
+      <p class="lg-panel__label" id="lg-demo-seg-l">มุมมอง</p>
+      <div class="lgc-seg" role="radiogroup" aria-labelledby="lg-demo-seg-l" data-lg-seg>
+        <label class="lgc-seg__opt"><input type="radio" name="demo-view" value="day" checked><span>รายวัน</span></label>
+        <label class="lgc-seg__opt"><input type="radio" name="demo-view" value="week"><span>รายสัปดาห์</span></label>
+        <label class="lgc-seg__opt"><input type="radio" name="demo-view" value="month"><span>รายเดือน</span></label>
+        <span class="lgc-seg__pill lg-drop" data-lg-thumb aria-hidden="true"></span>
+      </div>
+
+      <label class="lg-panel__label" for="lg-demo-bright">ความสว่าง</label>
+      <span class="lgc-slider" data-lg-slider>
+        <input class="lgc-slider__input" type="range" id="lg-demo-bright" name="demo-brightness" min="0" max="100" step="1" value="60" aria-valuetext="60%">
+        <span class="lgc-slider__fill" aria-hidden="true"></span>
+        <span class="lgc-slider__thumb lg-drop" data-lg-thumb aria-hidden="true"></span>
+      </span>
+    </article>
+  </div>
+</section>
+
+<!-- ===== ห้องทดลอง ===== -->
+<section class="lg-section lg-band" id="lab" aria-labelledby="lg-lab-h" data-lg-spy>
+  <div class="lg-section__head">
+    <h2 id="lg-lab-h">ห้องทดลอง: ลากเลนส์ผ่านลวดลาย</h2>
+    <p class="lg-section__lede">เลนส์นี้เป็นกระจกแบบ Clear ลากด้วยเมาส์หรือนิ้ว แตะบนเวทีเพื่อให้เลนส์เลื่อนไปหา หรือกดปุ่มลูกศรเมื่อเลนส์ได้รับโฟกัส</p>
+  </div>
+  <div class="lgl-wrap" data-lg-lens>
+    <div class="lgl-stage" data-lg-lens-stage>
+      <div class="lgl-art" data-lg-mount="lens:art" aria-hidden="true">
+        <span class="lgl-art__word">หักเห</span>
+        <span class="lgl-art__word lgl-art__word--sm">REFRACT · กระจก · LENS</span>
+      </div>
+      <div class="lgl-lens lg-glass lg-glass--clear" data-lg-lens-handle tabindex="0" role="group" aria-roledescription="เลนส์ที่ลากได้" aria-label="เลนส์แก้ว" aria-describedby="lg-lens-help"></div>
+      <p class="lg-sr" id="lg-lens-help">ใช้ปุ่มลูกศรเพื่อเลื่อนเลนส์ กด Shift ค้างเพื่อเลื่อนไกลขึ้น</p>
+      <p class="lg-sr" aria-live="polite" data-lg-lens-live></p>
+    </div>
+    <div class="lgl-panel lg-glass lg-glass--scrim">
+      <h3 class="lg-panel__title">ปรับเลนส์</h3>
+      <label class="lg-panel__label" for="lg-lens-strength">ความแรงการหักเห <output data-lg-out="lens-strength">100%</output></label>
+      <span class="lgc-slider" data-lg-slider>
+        <input class="lgc-slider__input" type="range" id="lg-lens-strength" name="lens-strength" min="0" max="150" step="5" value="100" aria-valuetext="100%">
+        <span class="lgc-slider__fill" aria-hidden="true"></span><span class="lgc-slider__thumb lg-drop" data-lg-thumb aria-hidden="true"></span>
+      </span>
+      <label class="lg-panel__label" for="lg-lens-bezel">ความกว้างขอบ <output data-lg-out="lens-bezel">30 px</output></label>
+      <span class="lgc-slider" data-lg-slider>
+        <input class="lgc-slider__input" type="range" id="lg-lens-bezel" name="lens-bezel" min="8" max="60" step="1" value="30" aria-valuetext="30 พิกเซล">
+        <span class="lgc-slider__fill" aria-hidden="true"></span><span class="lgc-slider__thumb lg-drop" data-lg-thumb aria-hidden="true"></span>
+      </span>
+      <label class="lg-panel__label" for="lg-lens-blur">เบลอด้านใน <output data-lg-out="lens-blur">2 px</output></label>
+      <span class="lgc-slider" data-lg-slider>
+        <input class="lgc-slider__input" type="range" id="lg-lens-blur" name="lens-blur" min="0" max="20" step="1" value="2" aria-valuetext="2 พิกเซล">
+        <span class="lgc-slider__fill" aria-hidden="true"></span><span class="lgc-slider__thumb lg-drop" data-lg-thumb aria-hidden="true"></span>
+      </span>
+      <label class="lg-panel__label" for="lg-lens-aberration">ความคลาดสี (ขอบรุ้ง) <output data-lg-out="lens-aberration">0%</output></label>
+      <span class="lgc-slider" data-lg-slider>
+        <input class="lgc-slider__input" type="range" id="lg-lens-aberration" name="lens-aberration" min="0" max="100" step="5" value="0" aria-valuetext="0%">
+        <span class="lgc-slider__fill" aria-hidden="true"></span><span class="lgc-slider__thumb lg-drop" data-lg-thumb aria-hidden="true"></span>
+      </span>
+      <button type="button" class="lg-btn lg-btn--plain" data-lg-lens-reset><svg class="lg-ico" aria-hidden="true"><use href="#i-target"/></svg><span>วางเลนส์กลางเวที</span></button>
+      <p class="lgl-note" data-lg-lens-note hidden>การหักเหแสงแบบเต็มรองรับบนเบราว์เซอร์ตระกูล Chromium (Chrome, Edge, เบราว์เซอร์บน Android) · บนเบราว์เซอร์นี้เลนส์เป็นกระจกฝ้าที่ยังลากได้</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="lg-footer lg-band">
+  <p>ข้อมูลทั้งหมดบนหน้านี้เป็นข้อมูลจำลอง ชื่อเพลงและศิลปินสมมติขึ้น</p>
+  <p class="lg-footer__status" data-lg-status-mirror>เอฟเฟกต์บนเบราว์เซอร์นี้: กระจกฝ้า</p>
+  <p>สร้างด้วย HTML · CSS · JavaScript ล้วน ไม่มีไลบรารีภายนอก</p>
+</footer>
+</body>
+</html>
