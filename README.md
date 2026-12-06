@@ -13,6 +13,7 @@
 | `tools/release.py` | เครื่องมือปล่อยรุ่น: แตกแพ็กเกจ → สร้าง zip+manifest → ตรวจของออนไลน์ |
 | `tools/changelog.py` | สร้าง `CHANGELOG.md` ใหม่ทั้งไฟล์จากประวัติ git |
 | `tools/hub_gas.js` | สคริปต์ศูนย์กลางรวมตัวเลข (Google Apps Script) — **ไม่ถูกแจกไปกับโปรแกรม** ([คู่มือ](tools/README.md)) |
+| `liquid-glass/` | เดโมหน้าเว็บสไตล์ Liquid Glass (HTML/CSS/JS ล้วน ข้อมูลสมมติ) — ไม่เกี่ยวกับการอัปเดต และ **ไม่ถูกแจกไปกับโปรแกรม** ([คู่มือ](liquid-glass/README.md)) |
 | `build/` (ไม่ขึ้น git) | ทรีที่แตกจากแพ็กเกจรุ่นล่าสุด ใช้แก้โค้ดและทดสอบก่อนปล่อยรุ่นถัดไป |
 | `.github/workflows/tests.yml` | CI รันชุดทดสอบทั้งหมดทุก PR และทุกครั้งที่ push เข้า `main` |
 
