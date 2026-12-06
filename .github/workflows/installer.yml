@@ -54,7 +54,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NOTE: ${{ inputs.note }}
+          # ชุดที่ฝัง INSTALLER_HUB_TOKEN เป็น hub_seed.json (ข้อความล้วน) ไม่แนบ Release ถาวร — เก็บแค่ artifact 7 วัน
+          HAS_HUB_TOKEN: ${{ secrets.INSTALLER_HUB_TOKEN != '' }}
         run: |
+          if [ "$HAS_HUB_TOKEN" = "true" ]; then
+            echo "ข้ามการแนบ Release: ชุดนี้ฝัง hub token แบบข้อความล้วน — ดาวน์โหลดจาก artifact ภายใน 7 วันแทน"; exit 0; fi
           ver=$(python -c "import json;print(json.load(open('update-manifest.json'))['version'])")
           tag="setup-v$ver"
           if gh release view "$tag" >/dev/null 2>&1; then
