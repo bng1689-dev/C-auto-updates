@@ -101,7 +101,9 @@
     const sup = LG.refraction && LG.refraction.supported;
     let text;
     if (eff.tier === 2) text = 'เอฟเฟกต์บนเบราว์เซอร์นี้: หักเหแสงเต็มรูปแบบ';
-    else if (eff.tier === 0) text = 'เอฟเฟกต์บนเบราว์เซอร์นี้: กระจกทึบ (ตามที่ตั้งค่าให้อ่านง่าย)';
+    else if (eff.tier === 0) text = env.forcedTier === 0 ? 'เอฟเฟกต์บนเบราว์เซอร์นี้: กระจกทึบ (บังคับด้วย ?tier=0)'
+      : (state.transparency || state.contrast || eff.osSolid) ? 'เอฟเฟกต์บนเบราว์เซอร์นี้: กระจกทึบ (ตามที่ตั้งค่าให้อ่านง่าย)'
+      : 'เอฟเฟกต์บนเบราว์เซอร์นี้: กระจกทึบ (เบราว์เซอร์นี้ไม่รองรับการเบลอฉากหลัง)';
     else if (sup) text = 'เอฟเฟกต์บนเบราว์เซอร์นี้: กระจกฝ้า (ปิดการหักเหแสงไว้)';
     else text = 'เอฟเฟกต์บนเบราว์เซอร์นี้: กระจกฝ้า — การหักเหแสงยังไม่รองรับบน iPhone/iPad, Safari และ Firefox ลองเปิดใน Chrome หรือ Edge บนคอมพิวเตอร์หรือ Android';
     doc.querySelectorAll('[data-lg-status]').forEach(el => {

@@ -25,6 +25,9 @@
     if (els.viz) {
       for (let i = 0; i < BARS; i++) { const b = doc.createElement('span'); b.className = 'lgp-viz__bar'; els.viz.appendChild(b); bars.push(b); }
     }
+    /* วาด visualizer เฉพาะตอนการ์ดอยู่บนจอ */
+    let vizVisible = true;
+    if (root.IntersectionObserver && els.viz) new IntersectionObserver(en => { vizVisible = en[0].isIntersecting; }).observe(els.viz);
     const rest = i => 0.18 + 0.14 * Math.abs(Math.sin(i * 1.7));
     function drawViz(t) {
       const vol = st.muted ? 0 : (els.vol ? Number(els.vol.value) / 100 : 0.7);
@@ -44,7 +47,7 @@
       const d = track().duration;
       if (els.elapsed) els.elapsed.textContent = fmt(st.time);
       if (els.total) els.total.textContent = fmt(d);
-      if (els.seek && doc.activeElement !== els.seek) {
+      if (els.seek && !els.seek.matches(':active')) {
         els.seek.max = String(d);
         if (LG.controls) LG.controls.setValue(els.seek, Math.floor(st.time)); else els.seek.value = Math.floor(st.time);
       }
@@ -78,7 +81,7 @@
       st.time = st.startTime + (t - st.startAt);
       if (st.time >= track().duration) { next(true); return !!st.playing; }
       if (Math.floor(st.time) !== lastWhole) { lastWhole = Math.floor(st.time); paintTime(); }
-      drawViz(t);
+      if (vizVisible) drawViz(t);
       return true;
     }
     function play() {
@@ -116,7 +119,6 @@
       st.muted = m;
       if (els.mute) {
         els.mute.setAttribute('aria-pressed', String(m));
-        els.mute.setAttribute('aria-label', m ? 'เปิดเสียง' : 'ปิดเสียง');
         const use = els.mute.querySelector('use');
         const v = els.vol ? Number(els.vol.value) : 70;
         if (use) use.setAttribute('href', m || v === 0 ? '#i-mute' : '#i-vol');

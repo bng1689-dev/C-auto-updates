@@ -59,6 +59,7 @@
     const rows = fig.querySelector('[data-lg-mount="charts:rows"]');
     const plot = fig.querySelector('[data-lg-chart-plot]');
     const viewBtn = fig.querySelector('[data-lg-chart-view]');
+    const live = fig.querySelector('[data-lg-chart-live]');
     const all = LG.data.daily;
     let range = 30, focus = -1, geo = null;
     const checked = fig.querySelector('input[name="chart-range"]:checked');
@@ -162,6 +163,8 @@
       else if (e.key === 'Escape') { hide(); return; } else return;
       e.preventDefault();
       show(Math.max(0, Math.min(n - 1, i)));
+      const r = geo.d[focus];
+      if (live) live.textContent = LG.fmt.dayYear(r.date) + ' ' + LG.fmt.num(r.plays) + ' ครั้ง';
     });
     svg.addEventListener('focus', () => { if (geo) show(geo.d.length - 1); });
     svg.addEventListener('blur', hide);
@@ -175,8 +178,7 @@
       if (d.name === 'chart-range') setRange(Number(d.value) || 30);
     });
     if (viewBtn) viewBtn.addEventListener('click', () => {
-      const on = viewBtn.getAttribute('aria-pressed') !== 'true';
-      viewBtn.setAttribute('aria-pressed', String(on));
+      const on = tableWrap.hidden;
       viewBtn.querySelector('span').textContent = on ? 'แสดงเป็นกราฟ' : 'แสดงเป็นตาราง';
       const use = viewBtn.querySelector('use');
       if (use) use.setAttribute('href', on ? '#i-chart' : '#i-table');

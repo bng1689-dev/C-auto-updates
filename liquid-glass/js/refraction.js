@@ -253,14 +253,19 @@
       this.build();
     }
     onResize() {
-      if (!R.enabled || !this.filter) return;
+      if (!R.enabled) return;
       const { w, h } = this.measure();
-      if (w + 'x' + h === this.size) return;
+      if (w + 'x' + h === this.size || w < 4 || h < 4) return;
+      clearTimeout(this.timer);
+      /* ยังไม่มีฟิลเตอร์ (เช่น ซ่อนอยู่หรือกว้าง 0 ตอนเริ่ม) หรือเป็นหยดแก้วที่ขยับขนาด: สร้างใหม่โดยไม่ลดความแรง */
+      if (!this.filter || this.o.target === 'self') {
+        this.timer = setTimeout(() => this.build(), this.filter ? 140 : 0);
+        return;
+      }
       /* ระหว่างเปลี่ยนขนาด ลดความแรงลง แล้วสร้าง map ใหม่เมื่อนิ่ง ("ก่อตัว" กลับ) */
       const goal = this.goal;
       LG.to(this.strength, 0, this._render);
       this.goal = goal;
-      clearTimeout(this.timer);
       this.timer = setTimeout(() => { this.build(); this.setStrength(this.goal); }, 140);
     }
     disable() {

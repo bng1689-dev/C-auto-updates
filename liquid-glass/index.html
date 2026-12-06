@@ -176,18 +176,20 @@
             <label class="lgc-seg__opt"><input type="radio" name="chart-range" value="90"><span>90 วัน</span></label>
             <span class="lgc-seg__pill lg-drop" data-lg-thumb aria-hidden="true"></span>
           </div>
-          <button type="button" class="lgv-viewbtn" aria-pressed="false" data-lg-chart-view>
+          <button type="button" class="lgv-viewbtn" aria-controls="lg-daily-table" data-lg-chart-view>
             <svg class="lg-ico" aria-hidden="true"><use href="#i-table"/></svg><span>แสดงเป็นตาราง</span>
           </button>
         </div>
       </div>
       <p class="lgv-card__sub" data-lg-chart-sub>เฉลี่ย 152,400 ครั้งต่อวัน</p>
       <div class="lgv-plot" data-lg-chart-plot>
-        <svg class="lgv-area" data-lg-mount="charts:area" role="img" aria-labelledby="lg-daily-h"></svg>
-        <div class="lgv-tip" data-lg-mount="charts:tip" role="status" hidden></div>
+        <svg class="lgv-area" data-lg-mount="charts:area" role="img" aria-labelledby="lg-daily-h" aria-describedby="lg-daily-hint"></svg>
+        <div class="lgv-tip" data-lg-mount="charts:tip" aria-hidden="true" hidden></div>
+        <p class="lg-sr" id="lg-daily-hint">กดปุ่มลูกศรซ้ายหรือขวาเพื่ออ่านค่าแต่ละวัน หรือกดปุ่มแสดงเป็นตาราง</p>
+        <p class="lg-sr" aria-live="polite" data-lg-chart-live></p>
         <noscript><p class="lgv-noscript">กราฟนี้ต้องใช้ JavaScript</p></noscript>
       </div>
-      <div class="lgv-tablewrap" data-lg-chart-table hidden>
+      <div class="lgv-tablewrap" id="lg-daily-table" data-lg-chart-table hidden>
         <table class="lgv-table">
           <caption class="lg-sr">ยอดการฟังรายวัน (ข้อมูลจำลอง)</caption>
           <thead><tr><th scope="col">วันที่</th><th scope="col">ยอดการฟัง (ครั้ง)</th></tr></thead>
@@ -360,7 +362,7 @@
 <footer class="lg-footer lg-band">
   <p>ข้อมูลทั้งหมดบนหน้านี้เป็นข้อมูลจำลอง ชื่อเพลงและศิลปินสมมติขึ้น</p>
   <p class="lg-footer__status" data-lg-status-mirror>เอฟเฟกต์บนเบราว์เซอร์นี้: กระจกฝ้า</p>
-  <p>สร้างด้วย HTML · CSS · JavaScript ล้วน ไม่มีไลบรารีภายนอก</p>
+  <p>สร้างด้วย HTML · CSS · JavaScript ล้วน ไม่ใช้ไลบรารี JavaScript ภายนอก (ฟอนต์โหลดจาก Google Fonts)</p>
 </footer>
 </body>
 </html>

@@ -37,7 +37,7 @@
       b.addEventListener('click', () => {
         const k = b.getAttribute('data-lg-demo');
         if (k === 'save') say('บันทึกแล้ว (ตัวอย่าง)');
-        else if (k === 'share') say('คัดลอกลิงก์แล้ว (ตัวอย่าง ไม่ได้คัดลอกจริง)');
+        else if (k === 'share') say('ตัวอย่าง: ปุ่มนี้ไม่ได้คัดลอกลิงก์จริง');
         else if (k === 'like') {
           const on = b.getAttribute('aria-pressed') !== 'true';
           b.setAttribute('aria-pressed', String(on));
@@ -125,7 +125,8 @@
     });
     switches.set(el, { setValue });
     setValue(on0, false);
-    root.addEventListener('resize', () => setValue(el.getAttribute('aria-checked') === 'true', false));
+    const remeasure = () => setValue(el.getAttribute('aria-checked') === 'true', false);
+    if (root.ResizeObserver) new ResizeObserver(remeasure).observe(el); else root.addEventListener('resize', remeasure);
   }
 
   /* ---------- segmented ---------- */
@@ -315,7 +316,9 @@
         const mid = x.value + w.value / 2;
         let best = 0, bd = Infinity;
         links.forEach((a, k) => { const d = Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = k; } });
-        track.addEventListener('click', e => e.preventDefault(), { once: true, capture: true });
+        const swallow = e => e.preventDefault();
+        track.addEventListener('click', swallow, { once: true, capture: true });
+        setTimeout(() => track.removeEventListener('click', swallow, true), 0);
         lockSpy = Date.now() + 900;
         setCurrent(best, true, 'drag');
         const target = doc.querySelector(links[best].getAttribute('href'));
