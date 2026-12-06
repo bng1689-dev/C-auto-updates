@@ -50,7 +50,12 @@
 .lgv-bar__track { grid-column: 1 / -1; grid-row: 2; height: 12px; border-radius: 4px; background: rgba(255, 255, 255, .08); }
 .lgv-bar__fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #338ced; }
 .lgv-bar__val { grid-column: 2; grid-row: 1; align-self: end; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* การ์ดกราฟกว้าง: ให้พื้นที่กราฟยืดเต็มความสูงที่เหลือ */
+.lgv-card--wide { align-content: stretch; grid-template-rows: auto auto minmax(300px, 1fr) auto; }
+.lgv-card--wide .lgv-plot { height: auto; min-height: 300px; }
 @media (max-width: 600px) {
+  .lgv-card--wide { grid-template-rows: auto auto minmax(240px, 1fr) auto; }
+  .lgv-card--wide .lgv-plot { min-height: 240px; }
   .lgv-plot { height: 240px; }
   .lgv-card__title { font-size: 18px; }
 }

@@ -12,7 +12,7 @@
   --c-violet: #7c3aed;
   --c-cyan: #22d3ee;
   --c-text: #fff;
-  --c-text-2: rgba(255, 255, 255, .8);
+  --c-text-2: rgba(255, 255, 255, .86);
   --c-good: #53c556;
   --c-bad: #ff8a80;
   --font: 'Inter', 'Noto Sans Thai', -apple-system, 'Segoe UI', 'Leelawadee UI', 'Thonburi', system-ui, sans-serif;
@@ -71,6 +71,7 @@ main:focus { outline: none; }
   border-radius: 6px;
 }
 
+.lg-nowrap { white-space: nowrap; }
 .lg-ico { width: 20px; height: 20px; flex: none; fill: currentColor; }
 .lg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .lg-sr {
@@ -125,7 +126,7 @@ main:focus { outline: none; }
 .lg-section__lede { color: var(--c-text-2); max-width: 70ch; }
 
 /* แถบนำทาง: ตำแหน่ง (โมดูล controls ดูแลภายใน) */
-.lg-nav {
+.lg-nav.lg-glass {
   position: fixed; z-index: 100; top: 14px; left: 50%;
   transform: translateX(-50%);
   --r: var(--r-pill);
@@ -137,7 +138,7 @@ body::before { /* แถบไล่เงาใต้ nav ให้เนื้
   content: ""; position: fixed; z-index: 90; left: 0; right: 0; top: 0; height: 96px; pointer-events: none;
   background: linear-gradient(rgba(8, 10, 30, .55), rgba(8, 10, 30, 0));
 }
-:root[data-lg-frame="tall"] .lg-nav { position: absolute; }
+:root[data-lg-frame="tall"] .lg-nav.lg-glass { position: absolute; }
 :root[data-lg-frame="tall"] body::before { display: none; }
 
 /* ---------- ส่วนหัว ---------- */
@@ -225,7 +226,7 @@ body::before { /* แถบไล่เงาใต้ nav ให้เนื้
   :root { --nav-h: 0px; --tabbar-h: calc(72px + env(safe-area-inset-bottom, 0px)); }
   body { padding-top: 12px; }
   body::before { display: none; }
-  .lg-nav {
+  .lg-nav.lg-glass {
     top: auto; bottom: max(10px, env(safe-area-inset-bottom, 0px));
     left: 10px; right: 10px; transform: none; padding: 5px;
   }

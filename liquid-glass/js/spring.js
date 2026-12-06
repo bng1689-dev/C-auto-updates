@@ -173,14 +173,18 @@
       if (id !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
       id = e.pointerId; sx = e.clientX; sy = e.clientY; moved = false;
       samples = [{ x: sx, y: sy, t: now() }];
-      try { el.setPointerCapture(id); } catch (err) { /* ไม่รองรับ */ }
       if (o.onDown) o.onDown(e);
     }
     function move(e) {
       if (e.pointerId !== id) return;
       const dx = e.clientX - sx, dy = e.clientY - sy;
       if (!moved && Math.hypot(dx, dy) < o.threshold) return;
-      if (!moved) { moved = true; if (o.onStart) o.onStart(e); }
+      if (!moved) {
+        moved = true;
+        /* จับ pointer เฉพาะเมื่อเริ่มลากจริง เพื่อให้การแตะธรรมดายังคลิกลิงก์/ปุ่มข้างในได้ */
+        try { el.setPointerCapture(id); } catch (err) { /* ไม่รองรับ */ }
+        if (o.onStart) o.onStart(e);
+      }
       const t = now();
       samples.push({ x: e.clientX, y: e.clientY, t });
       while (samples.length > 2 && t - samples[0].t > 80) samples.shift();
