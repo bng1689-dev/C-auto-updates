@@ -14,6 +14,11 @@ on:
         required: false
         default: ""
 
+# รันทีละครั้ง — กันสอง run แข่งกันสร้าง Release หรือได้ zip กับ sha256 คนละชุด (เกลือสุ่มใหม่ทุกครั้งที่สร้าง)
+concurrency:
+  group: installer-release
+  cancel-in-progress: false
+
 permissions:
   contents: write   # สร้าง/อัปเดต GitHub Release เพื่อแนบชุดติดตั้ง
 
@@ -59,7 +64,7 @@ jobs:
         run: |
           if [ "$HAS_HUB_TOKEN" = "true" ]; then
             echo "ข้ามการแนบ Release: ชุดนี้ฝัง hub token แบบข้อความล้วน — ดาวน์โหลดจาก artifact ภายใน 7 วันแทน"; exit 0; fi
-          ver=$(python -c "import json;print(json.load(open('update-manifest.json'))['version'])")
+          ver=$(python -c "import json;print(json.load(open('update-manifest.json',encoding='utf-8'))['version'])")
           tag="setup-v$ver"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/*.zip dist/*.sha256 --clobber
