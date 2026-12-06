@@ -85,11 +85,14 @@
  */
 
 // v3.9.2: รุ่นของสคริปต์นี้ — ส่งกลับในทุกคำตอบ (ver) ให้โปรแกรมโชว์ว่า Deploy รุ่นไหนอยู่จริง (รุ่นเก่าไม่ส่ง = 'รุ่นเก่า')
-var HUB_SCRIPT_VERSION = '3.11.0';
+var HUB_SCRIPT_VERSION = '3.15.1';
 
 var HUB_TOKEN = 'เปลี่ยนรหัสนี้ก่อนใช้งานจริง';
 // v3.7.0: รหัสผู้ดูแลศูนย์กลาง — เซ็นก้อน members ที่ "แก้ไดเรกทอรี" (ดูกติกาด้านบน) · ต้องต่างจาก HUB_TOKEN
 // ยังเป็นค่าตั้งต้นอยู่ = ศูนย์กลางยังไม่รับการแก้ไดเรกทอรีจากเครื่องไหนเลย (โปรแกรมจะบอกผู้ดูแลให้มาตั้ง)
+// v3.15.1: ช่วงเปลี่ยนรหัส — ใส่ HUB_TOKEN เดิมไว้ที่นี่ชั่วคราว ให้เครื่องที่ยังไม่อัปเดตส่งได้ต่อ
+// เมื่อทุกเครื่องเป็น 3.15.1 แล้ว ให้ล้างเป็น '' แล้ว Deploy New version อีกครั้ง (รหัสเดิมจะใช้ไม่ได้อีก)
+var HUB_TOKEN_PREV = '';
 var ADMIN_TOKEN = 'เปลี่ยนรหัสผู้ดูแลนี้ก่อนใช้งานจริง';
 var SHEET_NAME = 'counts';
 var PRESENCE_SHEET = 'presence';
@@ -618,6 +621,11 @@ function _signWith(text, key) {
   }).join('');
 }
 function _sign(text) { return _signWith(text, HUB_TOKEN); }
+/** v3.15.1: ลายเซ็นคำขอถูกต้องด้วย HUB_TOKEN หรือ HUB_TOKEN_PREV (ช่วงเปลี่ยนรหัส) */
+function _sigOk(sig, text) {
+  if (_safeEqual(sig, _sign(text))) return true;
+  return !!HUB_TOKEN_PREV && HUB_TOKEN_PREV !== HUB_TOKEN && _safeEqual(sig, _signWith(text, HUB_TOKEN_PREV));
+}
 
 /** ADMIN_TOKEN ถูกตั้งแล้วหรือยัง — ค่าตั้งต้น หรือซ้ำกับ HUB_TOKEN = ยังไม่ตั้ง (ไม่รับลายเซ็นผู้ดูแลเลย) */
 function _adminReady() {
@@ -656,7 +664,7 @@ function _doPostLocked(e) {
     var body = (e && e.postData && e.postData.contents) || '';
     // ลายเซ็นมากับ query string เพราะ Apps Script อ่าน HTTP header ที่ผู้เรียกกำหนดเองไม่ได้
     var sig = (e && e.parameter && e.parameter.sign) || '';
-    if (!_safeEqual(sig, _sign(body))) {
+    if (!_sigOk(sig, body)) {
       return _json({ ok: false, error: 'ลายเซ็นไม่ถูกต้อง' });
     }
     var data = JSON.parse(body);
@@ -751,7 +759,7 @@ function _doGetLocked(e) {
   try {
     var ym = (e && e.parameter && e.parameter.ym) || '';
     var sig = (e && e.parameter && e.parameter.sign) || '';
-    if (!_safeEqual(sig, _sign('board:' + ym))) {
+    if (!_sigOk(sig, 'board:' + ym)) {
       return _json({ ok: false, error: 'ลายเซ็นไม่ถูกต้อง' });
     }
     var sh = _sheet();
