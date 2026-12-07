@@ -1,0 +1,119 @@
+
+/* ================= v3.16.0: ธีม Liquid Glass (สไตล์ iOS 26) =================
+   วัสดุกระจก: เบลอ 20px + saturate 180% · เนื้อขาว 12% · ขอบใน 1px ขาว 35% · ไฮไลต์มุมบน
+   พื้นหลัง mesh gradient (ฟ้า/ม่วง/ไซแอน) · การเคลื่อนไหวแบบสปริง (CSS linear())
+   ใช้เฉพาะ CSS — ไม่แตะโครงหน้า/ฟังก์ชันใด ๆ · ระบบขอลดความโปร่งใส/คอนทราสต์สูง → กลับเป็นพื้นทึบ */
+:root{
+  --lg-blur:blur(20px) saturate(180%);
+  --lg-fill:rgba(255,255,255,.12);
+  --lg-scrim:rgba(8,10,28,.55);
+  --lg-rim:rgba(255,255,255,.35);
+  --lg-edge:rgba(255,255,255,.14);
+  --lg-spring:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017 19.4%,1.067,1.099 24%,1.108 26%,1.1,1.077 30.6%,1.006 38.5%,.983 42.6%,.975 46.6%,.982 54.5%,1.001 66.6%,1.003 76.9%,1);
+  --lg-ease:cubic-bezier(.34,1.56,.64,1);
+}
+@supports not (transition-timing-function:linear(0,1)){:root{--lg-spring:var(--lg-ease)}}
+body{
+  background:
+    radial-gradient(42vmax 42vmax at 12% 8%,rgba(37,99,235,.38),transparent 62%),
+    radial-gradient(38vmax 38vmax at 88% 14%,rgba(139,92,246,.34),transparent 60%),
+    radial-gradient(36vmax 36vmax at 72% 92%,rgba(8,145,178,.30),transparent 60%),
+    radial-gradient(30vmax 30vmax at 18% 88%,rgba(168,85,247,.22),transparent 62%),
+    linear-gradient(160deg,#060a1c,#0b0820 55%,#04101a);
+  background-attachment:fixed}
+.login-body{background:
+    radial-gradient(40vmax 40vmax at 20% 10%,rgba(37,99,235,.40),transparent 62%),
+    radial-gradient(36vmax 36vmax at 85% 20%,rgba(139,92,246,.36),transparent 60%),
+    radial-gradient(34vmax 34vmax at 60% 95%,rgba(8,145,178,.32),transparent 60%),
+    linear-gradient(160deg,#060a1c,#0b0820 55%,#04101a)}
+
+/* --- วัสดุกระจก: กล่องหลักทุกชนิด --- */
+.sidebar,.card,.tile,.modal-box,.login-card,.team-card{
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06) 42%,rgba(255,255,255,.04)) padding-box,
+             linear-gradient(var(--lg-fill),var(--lg-fill)) padding-box,
+             linear-gradient(var(--lg-scrim),var(--lg-scrim)) padding-box;
+  -webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);
+  border:1px solid var(--lg-edge);
+  box-shadow:inset 0 1px 0 var(--lg-rim),inset 1px 0 0 rgba(255,255,255,.10),
+             inset 0 -1px 0 rgba(0,0,0,.25),0 18px 48px rgba(0,0,0,.45)}
+.sidebar{border-width:0 1px 0 0;border-radius:0 22px 22px 0}
+.card,.tile{border-radius:20px}
+.modal-box{border-radius:24px}
+.login-card{border-radius:26px;box-shadow:inset 0 1px 0 var(--lg-rim),0 0 70px rgba(59,130,246,.16),0 24px 60px rgba(0,0,0,.5)}
+.team-card{border-radius:16px}
+body.side-auto .sidebar:hover{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06)) padding-box,
+  linear-gradient(rgba(10,12,30,.82),rgba(10,12,30,.82)) padding-box}
+.tile:hover,.card:hover{border-color:rgba(255,255,255,.26);
+  box-shadow:inset 0 1px 0 var(--lg-rim),inset 0 -1px 0 rgba(0,0,0,.25),0 22px 56px rgba(0,0,0,.5),0 0 0 1px rgba(125,211,252,.12)}
+.modal-overlay{background:rgba(2,4,14,.45);-webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%)}
+.run-banner{-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);border-radius:20px;
+  box-shadow:inset 0 1px 0 var(--lg-rim),0 14px 44px rgba(0,0,0,.4)}
+
+/* --- เมนูซ้าย: แคปซูลกระจก + สปริง --- */
+.nav-item{border-radius:14px;transition:background-color .2s,color .2s,box-shadow .25s,transform .45s var(--lg-spring)}
+.nav-item:hover{background:rgba(255,255,255,.08);color:var(--txt);transform:translateX(2px)}
+.nav-item:active{transform:scale(.97)}
+.nav-item.active{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08));color:#fff;
+  box-shadow:inset 0 1px 0 var(--lg-rim),inset 0 0 0 1px rgba(255,255,255,.16),0 6px 18px rgba(0,0,0,.30),0 0 22px rgba(56,189,248,.18)}
+.nav-item.active .ic{color:#7dd3fc}
+.side-mode{padding:3px;gap:3px;border-radius:12px;background:rgba(0,0,0,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.side-mode button{border:none;background:transparent;border-radius:9px;transition:background-color .2s,color .2s,transform .4s var(--lg-spring)}
+.side-mode button:hover{background:rgba(255,255,255,.08)}
+.side-mode button.on{color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.10));
+  box-shadow:inset 0 1px 0 var(--lg-rim),0 3px 10px rgba(0,0,0,.3)}
+.side-foot{border-top-color:rgba(255,255,255,.12)}
+.brand-mark{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04)),#0b0d1c;border-color:rgba(255,255,255,.2)}
+
+/* --- แท็บ / ปุ่มเลือกแบบแคปซูล --- */
+.tabbar{display:inline-flex;flex-wrap:wrap;padding:4px;gap:4px;border-radius:16px;background:rgba(0,0,0,.22);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.tab-btn,.method-btn{border:1px solid transparent;background:transparent;border-radius:12px;
+  transition:background-color .2s,color .2s,box-shadow .25s,transform .45s var(--lg-spring)}
+.tab-btn:hover,.method-btn:hover{background:rgba(255,255,255,.08);border-color:transparent}
+.tab-btn.active,.method-btn.active{color:#fff;border-color:transparent;
+  background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.10));
+  box-shadow:inset 0 1px 0 var(--lg-rim),0 4px 14px rgba(0,0,0,.3),0 0 18px rgba(56,189,248,.18)}
+.method-bar{padding:4px;gap:4px;border-radius:14px;background:rgba(0,0,0,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+
+/* --- ปุ่ม: แคปซูลกระจก กดแล้วยุบ/เด้งแบบสปริง --- */
+.btn-primary,.btn-ghost,.btn-danger,.btn-sm{border-radius:999px;
+  transition:filter .2s,background-color .2s,border-color .2s,box-shadow .25s,transform .45s var(--lg-spring)}
+.btn-primary{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 55%),linear-gradient(135deg,#38bdf8,#6366f1 55%,#a855f7);
+  color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 6px rgba(0,0,0,.18),0 8px 22px rgba(56,189,248,.28)}
+.btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px) scale(1.01);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 12px 30px rgba(56,189,248,.36),0 0 40px rgba(168,85,247,.2)}
+.btn-primary:active,.btn-ghost:active,.btn-danger:active,.btn-sm:active{transform:scale(.96)}
+.btn-ghost{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border-color:rgba(255,255,255,.18);
+  -webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+.btn-ghost:hover{background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.06));border-color:rgba(255,255,255,.3);
+  box-shadow:inset 0 1px 0 var(--lg-rim),0 0 16px rgba(56,189,248,.16)}
+.btn-danger{box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+
+/* --- ช่องกรอก / รายการในคิว / ตาราง --- */
+.field,.field-sm{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.14);border-radius:12px;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.field:focus,.field-sm:focus{border-color:rgba(125,211,252,.7);box-shadow:inset 0 1px 2px rgba(0,0,0,.35),0 0 0 3px rgba(56,189,248,.18)}
+.qitem{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.10);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
+.dropzone{border-color:rgba(255,255,255,.22);border-radius:18px;background:rgba(255,255,255,.04)}
+th{background:rgba(16,20,42,.97)}
+th,td{border-bottom-color:rgba(255,255,255,.08)}
+.log{background:rgba(2,4,12,.72);border-color:rgba(255,255,255,.10);border-radius:14px}
+.rb-speed{background:rgba(0,0,0,.25);border-color:rgba(255,255,255,.12);border-radius:999px}
+.spd-btn{border-radius:999px}
+.tile-ic{border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border:2px solid transparent;background-clip:padding-box;border-radius:8px}
+::-webkit-scrollbar-thumb:hover{background:rgba(125,211,252,.45);background-clip:padding-box}
+
+/* --- การเข้าถึง: ลดการเคลื่อนไหว / ลดความโปร่งใส / คอนทราสต์สูง --- */
+@media (prefers-reduced-motion:reduce){
+  .nav-item,.side-mode button,.tab-btn,.method-btn,.btn-primary,.btn-ghost,.btn-danger,.btn-sm{transition:none}
+  .nav-item:hover,.btn-primary:hover{transform:none}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .sidebar,.card,.tile,.modal-box,.login-card,.team-card,.run-banner,.btn-ghost{
+    -webkit-backdrop-filter:none;backdrop-filter:none;background:#141830 padding-box}
+  .modal-overlay{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.75)}
+}
