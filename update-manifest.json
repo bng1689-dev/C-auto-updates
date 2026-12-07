@@ -1,7 +1,7 @@
 {
-  "version": "3.16.0",
-  "url": "https://raw.githubusercontent.com/bng1689-dev/C-auto-updates/main/CRIMES_AUTO_update_v3.16.0.zip",
-  "sha256": "17398508afbc791b672db9feb2a9f75ad4eb88c69e3f17188d5729ae76057f08",
+  "version": "3.17.0",
+  "url": "https://raw.githubusercontent.com/bng1689-dev/C-auto-updates/main/CRIMES_AUTO_update_v3.17.0.zip",
+  "sha256": "812edcd5bd7e839e9009f6750c43de8e0ee41a4653b19e71052e132bb0c40689",
   "open": false,
-  "notes": "เวอร์ชัน 3.16.0 — หน้าตาใหม่สไตล์ Liquid Glass (iOS 26) · เมนู การ์ด ปุ่ม และหน้าต่างเป็นกระจกเบลอ · พื้นหลังไล่สีฟ้า-ม่วง-ไซแอน · เมนูและฟังก์ชันทั้งหมดทำงานเหมือนเดิม"
+  "notes": "เวอร์ชัน 3.17.0 — แบ่งจออัตโนมัติ: โปรแกรมซ้าย · Chrome ขวา เห็นพร้อมกันตอนเข้าสู่ระบบ CRIMES (ย่อโปรแกรมแล้ว Chrome กลับเต็มจอ) · เกลาดีไซน์ Liquid Glass: กระจกลึกขึ้น ตัวอักษรคมขึ้น แสงสะท้อนตามเมาส์ การ์ดลอยขึ้นตอนเปลี่ยนเมนู · ข้อความรองในคิวไฟล์อ่านชัดขึ้น"
 }
