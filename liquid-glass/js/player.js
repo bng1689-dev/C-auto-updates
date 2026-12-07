@@ -33,7 +33,7 @@
       const vol = st.muted ? 0 : (els.vol ? Number(els.vol.value) / 100 : 0.7);
       bars.forEach((b, i) => {
         let v = rest(i);
-        if (st.playing) {
+        if (st.playing && !LG.env.reducedMotion) {
           const a = Math.sin(t * (2.1 + (i % 5) * 0.37) + i * 0.9) * 0.5 + 0.5;
           const c = Math.sin(t * 5.3 + i * 0.45) * 0.5 + 0.5;
           v = 0.15 + (0.25 + 0.6 * vol) * (0.55 * a + 0.45 * c) * (1 - Math.abs(i - BARS / 2) / (BARS * 0.9));
@@ -58,7 +58,10 @@
       if (els.title) els.title.textContent = t.title;
       if (els.artist) els.artist.textContent = t.artist;
       if (els.cover) { els.cover.style.setProperty('--h1', t.hue[0]); els.cover.style.setProperty('--h2', t.hue[1]); }
-      if (els.seek) els.seek.max = String(t.duration);
+      if (els.seek) {
+        els.seek.max = String(t.duration);
+        if (LG.controls) LG.controls.setValue(els.seek, 0); else els.seek.value = 0;
+      }
       paintTime();
     }
     const iconSpring = LG.spring(1, 'release', { restDelta: 0.001 });

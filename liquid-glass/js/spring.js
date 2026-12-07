@@ -121,7 +121,7 @@
       try { keep = job(dt); } catch (e) { keep = false; console.warn('[LG] ticker', e); }
       if (!keep) jobs.delete(job);
     }
-    if (jobs.size) raf = raf_(frame); else last = 0;
+    if (jobs.size) { if (!raf) raf = raf_(frame); } else last = 0;
   }
   LG.ticker = {
     add(job) { jobs.add(job); if (!raf) raf = raf_(frame); return job; },
@@ -173,8 +173,13 @@
       if (id !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
       id = e.pointerId; sx = e.clientX; sy = e.clientY; moved = false;
       samples = [{ x: sx, y: sy, t: now() }];
+      /* จับ pointer ยังไม่ได้จนกว่าจะเริ่มลาก จึงฟังการปล่อยที่ window ด้วย ไม่ให้ท่าทางค้าง */
+      root.addEventListener('pointermove', move);
+      root.addEventListener('pointerup', up);
+      root.addEventListener('pointercancel', cancel_);
       if (o.onDown) o.onDown(e);
     }
+    const up = e => finish(e, false), cancel_ = e => finish(e, true);
     function move(e) {
       if (e.pointerId !== id) return;
       const dx = e.clientX - sx, dy = e.clientY - sy;
@@ -193,6 +198,9 @@
     function finish(e, cancel) {
       if (e.pointerId !== id) return;
       id = null;
+      root.removeEventListener('pointermove', move);
+      root.removeEventListener('pointerup', up);
+      root.removeEventListener('pointercancel', cancel_);
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* ไม่เป็นไร */ }
       if (cancel) { if (o.onCancel) o.onCancel(e); return; }
       if (!moved) { if (o.onTap) o.onTap(e); if (o.onUp) o.onUp(e); return; }
@@ -202,19 +210,15 @@
       if (now() - b.t > 100) { vel.vx = 0; vel.vy = 0; }
       if (o.onEnd) o.onEnd(vel, e);
     }
-    const up = e => finish(e, false), cancel = e => finish(e, true);
     el.addEventListener('pointerdown', down);
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', cancel);
     el.addEventListener('lostpointercapture', e => { if (e.pointerId === id) finish(e, !moved); });
     return {
       get dragging() { return id !== null && moved; },
       destroy() {
         el.removeEventListener('pointerdown', down);
-        el.removeEventListener('pointermove', move);
-        el.removeEventListener('pointerup', up);
-        el.removeEventListener('pointercancel', cancel);
+        root.removeEventListener('pointermove', move);
+        root.removeEventListener('pointerup', up);
+        root.removeEventListener('pointercancel', cancel_);
       }
     };
   };

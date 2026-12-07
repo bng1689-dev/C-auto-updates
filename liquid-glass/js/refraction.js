@@ -125,7 +125,10 @@
     return e;
   }
   function radiusOf(el, w, h) {
-    const v = parseFloat(root.getComputedStyle(el).borderTopLeftRadius) || 0;
+    const raw = root.getComputedStyle(el).borderTopLeftRadius || '0';
+    /* 50% ต้องคิดจากขนาดจริง ไม่ใช่ 50px */
+    const first = raw.split(' ')[0];
+    const v = first.endsWith('%') ? (parseFloat(first) / 100) * Math.min(w, h) : parseFloat(first) || 0;
     return Math.min(v, w / 2, h / 2);
   }
 
