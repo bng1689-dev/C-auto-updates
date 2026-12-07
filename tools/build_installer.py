@@ -426,7 +426,8 @@ def copy_templates(dist):
     for ps in ("Install.ps1", "Uninstall.ps1"):
         text = (TPL / ps).read_text(encoding="utf-8-sig")
         (dist / ps).write_bytes(b"\xef\xbb\xbf" + text.replace("\n", "\r\n").encode("utf-8"))
-    for th, en in (("ติดตั้ง.bat", "Install.bat"), ("ถอนการติดตั้ง.bat", "Uninstall.bat")):
+    for th, en in (("ติดตั้ง.bat", "Install.bat"), ("ถอนการติดตั้ง.bat", "Uninstall.bat"),
+                   ("กู้รหัส Superadmin.bat", "Reset-Superadmin.bat")):    # v3.17.1
         text = (TPL / th).read_text(encoding="utf-8").replace("\n", "\r\n")
         (dist / th).write_text(text, encoding="utf-8", newline="")
         (dist / en).write_text(text, encoding="utf-8", newline="")

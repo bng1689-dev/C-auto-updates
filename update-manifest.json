@@ -1,7 +1,7 @@
 {
-  "version": "3.17.0",
-  "url": "https://raw.githubusercontent.com/bng1689-dev/C-auto-updates/main/CRIMES_AUTO_update_v3.17.0.zip",
-  "sha256": "e2bf89784e1b65e6c1b512646b200d6a2bffc2de5860d62e95ea16c021ae5ed6",
+  "version": "3.17.1",
+  "url": "https://raw.githubusercontent.com/bng1689-dev/C-auto-updates/main/CRIMES_AUTO_update_v3.17.1.zip",
+  "sha256": "bdd72f782e1f0b3f715b4c4c7d68f60b5579abefa0bd6a0f81aae6a328dfdae7",
   "open": false,
-  "notes": "เวอร์ชัน 3.17.0 — แบ่งจออัตโนมัติ: โปรแกรมซ้าย · Chrome ขวา เห็นพร้อมกันตอนเข้าสู่ระบบ CRIMES (ย่อโปรแกรมแล้ว Chrome กลับเต็มจอ) · เกลาดีไซน์ Liquid Glass: กระจกลึกขึ้น ตัวอักษรคมขึ้น แสงสะท้อนตามเมาส์ การ์ดลอยขึ้นตอนเปลี่ยนเมนู · ข้อความรองในคิวไฟล์อ่านชัดขึ้น"
+  "notes": "กู้รหัสผ่าน Superadmin ด้วยตัวติดตั้ง: ดับเบิลคลิก 'กู้รหัส Superadmin.bat' ในชุดติดตั้ง ใส่รหัสเริ่มติดตั้ง แล้วรับรหัสกู้ใช้ครั้งเดียว (30 นาที) ไปตั้งรหัสใหม่ที่หน้าเข้าสู่ระบบของเครื่องนั้น · เครื่องที่เชื่อมศูนย์กลางต้องใส่รหัสผู้ดูแลศูนย์กลางด้วย · ทุกครั้งที่กู้ถูกบันทึกใน audit"
 }

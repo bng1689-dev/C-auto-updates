@@ -6,6 +6,8 @@
   ติดตั้งแบบไม่ถามอะไรเลย (สำหรับติดตั้งหลายเครื่อง):
       powershell -NoProfile -ExecutionPolicy Bypass -File Install.ps1 -Password <รหัสเริ่มติดตั้ง> -Silent
   ตัวเลือก: -NoShortcut (ไม่สร้างทางลัด) · -NoLaunch (ไม่เปิดโปรแกรมหลังติดตั้ง)
+  v3.17.1: -ResetSuperadmin (หรือ กู้รหัส Superadmin.bat) = อัปเกรดตามปกติ แล้วออก "รหัสกู้ใช้ครั้งเดียว" (30 นาที)
+           ให้ตั้งรหัสผ่าน Superadmin ใหม่ที่หน้าเข้าสู่ระบบของเครื่องนี้ · ต้องผ่านรหัสเริ่มติดตั้งก่อนเสมอ
 
   สร้างโดย tools/build_installer.py — แก้ต้นฉบับที่ tools/installer/Install.ps1 เท่านั้น
 #>
@@ -13,7 +15,8 @@ param(
     [string]$Password = "",
     [switch]$Silent,
     [switch]$NoShortcut,
-    [switch]$NoLaunch
+    [switch]$NoLaunch,
+    [switch]$ResetSuperadmin
 )
 $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
@@ -154,6 +157,33 @@ if ((Test-Path $seedSrc) -and $freshInstall) {
 } elseif (Test-Path $seedDst) {
     Remove-Item $seedDst -Force -ErrorAction SilentlyContinue
 }
+# ---- v3.17.1: กู้รหัสผ่าน Superadmin — ไฟล์มีแค่แฮชของรหัสกู้ (ตัวรหัสแสดงบนจอนี้ครั้งเดียว) · ใช้ได้ครั้งเดียว 30 นาที ----
+$resetCode = ""
+$resetDst = Join-Path $Install "app\backend\superadmin_reset.json"
+if ($ResetSuperadmin) {
+    if ($Silent) { Fail "โหมดกู้รหัส Superadmin ใช้กับ -Silent ไม่ได้ (ต้องแสดงรหัสกู้บนจอ)" }
+    if ($freshInstall) { Fail "เครื่องนี้ยังไม่มีข้อมูลโปรแกรม — ไม่มีบัญชีให้กู้ (ติดตั้งตามปกติได้เลย)" }
+    $alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $rb = New-Object byte[] 12; $rng.GetBytes($rb)
+        $resetCode = -join ($rb | ForEach-Object { $alpha[$_ % 32] })
+        $rSalt = New-Object byte[] 16; $rng.GetBytes($rSalt)
+    } finally { $rng.Dispose() }
+    $rIter = [int]$Meta.gate.iterations
+    $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes([System.Text.Encoding]::UTF8.GetBytes($resetCode), $rSalt, $rIter, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+    try { $rHash = ($kdf.GetBytes(32) | ForEach-Object { $_.ToString("x2") }) -join "" } finally { $kdf.Dispose() }
+    $rec = [ordered]@{
+        v = 1; username = [string]$Meta.seed_username; iterations = $rIter; code_hash = $rHash
+        salt = (($rSalt | ForEach-Object { $_.ToString("x2") }) -join "")
+        expires = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 1800
+    }
+    New-Item -ItemType Directory -Force -Path (Split-Path $resetDst) | Out-Null
+    [System.IO.File]::WriteAllText($resetDst, ($rec | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding($false)))
+    Log ("ออกรหัสกู้ Superadmin '{0}' (หมดอายุ 30 นาที)" -f $Meta.seed_username)
+} elseif (Test-Path $resetDst) {
+    Remove-Item $resetDst -Force -ErrorAction SilentlyContinue
+}
 # ---- v3.10.0: รหัสลับศูนย์กลางจากชุดติดตั้ง (ถ้าผู้ดูแลฝังมา) — เครื่องใหม่เชื่อมศูนย์กลางเองตอนเปิดครั้งแรก แล้วไฟล์ถูกลบ ----
 $hubSrc = Join-Path $Src "hub_seed.json"
 $hubDst = Join-Path $Install "app\backend\hub_seed.json"
@@ -231,6 +261,15 @@ if ($freshInstall) {
     Write-Host ("   เข้าใช้งานครั้งแรกด้วยบัญชี '{0}' (รหัสผ่านตามที่ผู้ดูแลแจ้ง) แล้วเปลี่ยนรหัสผ่านทันที" -f $Meta.seed_username) -ForegroundColor Green
 } else {
     Write-Host "   บัญชี/ประวัติ/การตั้งค่าเดิมยังอยู่ครบ" -ForegroundColor Green
+}
+if ($resetCode) {
+    $show = "{0}-{1}-{2}" -f $resetCode.Substring(0,4), $resetCode.Substring(4,4), $resetCode.Substring(8,4)
+    Write-Host ""
+    Write-Host "   กู้รหัสผ่าน Superadmin: รหัสกู้ (ใช้ได้ครั้งเดียว หมดอายุใน 30 นาที)" -ForegroundColor Yellow
+    Write-Host ("        {0}" -f $show) -ForegroundColor Yellow
+    Write-Host "   เปิดโปรแกรมบนเครื่องนี้ → ใส่รหัสกู้ + รหัสผ่านใหม่ (เชื่อมศูนย์กลางอยู่ต้องใส่รหัสผู้ดูแลศูนย์กลางด้วย)" -ForegroundColor Yellow
+    Write-Host "   อย่าส่งรหัสกู้ให้ใคร และอย่าถ่ายรูปเก็บไว้" -ForegroundColor Yellow
+    Write-Host ""
 }
 Write-Host "   ถอนการติดตั้ง: Start Menu → CRIMES AUTO → ถอนการติดตั้ง · หรือ Settings → Apps" -ForegroundColor Green
 Write-Host "============================================" -ForegroundColor Green

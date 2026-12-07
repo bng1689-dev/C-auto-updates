@@ -147,7 +147,8 @@ def main():
           and not (dist / "browsers" / ".links").exists() and not (dist / "browsers" / "chromium_headless_shell-1234").exists())
     names = {p.name for p in dist.iterdir()}
     check("สคริปต์/ไฟล์ประกอบครบ", {"Install.ps1", "Uninstall.ps1", "ติดตั้ง.bat", "Install.bat", "ถอนการติดตั้ง.bat", "Uninstall.bat",
-                                   "icon.ico", "install.json", "seed_account.json", "README-ติดตั้ง.txt"} <= names, str(names))
+                                   "icon.ico", "install.json", "seed_account.json", "README-ติดตั้ง.txt",
+                                   "กู้รหัส Superadmin.bat", "Reset-Superadmin.bat"} <= names, str(names))
     check("PowerShell มี BOM + CRLF", (dist / "Install.ps1").read_bytes().startswith(b"\xef\xbb\xbf") and b"\r\n" in (dist / "Uninstall.ps1").read_bytes())
     ico = (dist / "icon.ico").read_bytes()
     check("icon.ico เป็น ICO ที่มี 4 ขนาด และภาพเป็น PNG", ico[:6] == b"\x00\x00\x01\x00\x04\x00" and ico.count(b"\x89PNG") == 4)
