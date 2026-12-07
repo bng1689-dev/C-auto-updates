@@ -88,6 +88,11 @@ else {
 }
 if (-not $ok) { Fail "รหัสเริ่มติดตั้งไม่ถูกต้อง — ยกเลิกการติดตั้ง" }
 Log "รหัสเริ่มติดตั้งถูกต้อง · ติดตั้ง v$newVer (เดิม: '$curVer') → $Install"
+# v3.17.1: ตรวจโหมดกู้รหัสก่อนแตะการติดตั้งเดิม (ปิดโปรแกรม/คัดลอกไฟล์) — ไม่ผ่าน = ไม่เปลี่ยนอะไรเลย
+if ($ResetSuperadmin -and $Silent) { Fail "โหมดกู้รหัส Superadmin ใช้กับ -Silent ไม่ได้ (ต้องแสดงรหัสกู้บนจอ)" }
+if ($ResetSuperadmin -and -not (Test-Path (Join-Path $Install "app\backend\data\data.db"))) {
+    Fail "เครื่องนี้ยังไม่มีข้อมูลโปรแกรม — ไม่มีบัญชีให้กู้ (ติดตั้งตามปกติได้เลย)"
+}
 
 # ---- ปิดโปรแกรมที่กำลังทำงาน (กันไฟล์ถูกล็อก) ----
 Write-Host "  - ปิดโปรแกรมที่กำลังทำงาน (ถ้ามี)..."
@@ -161,8 +166,6 @@ if ((Test-Path $seedSrc) -and $freshInstall) {
 $resetCode = ""
 $resetDst = Join-Path $Install "app\backend\superadmin_reset.json"
 if ($ResetSuperadmin) {
-    if ($Silent) { Fail "โหมดกู้รหัส Superadmin ใช้กับ -Silent ไม่ได้ (ต้องแสดงรหัสกู้บนจอ)" }
-    if ($freshInstall) { Fail "เครื่องนี้ยังไม่มีข้อมูลโปรแกรม — ไม่มีบัญชีให้กู้ (ติดตั้งตามปกติได้เลย)" }
     $alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     try {
@@ -174,13 +177,13 @@ if ($ResetSuperadmin) {
     $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes([System.Text.Encoding]::UTF8.GetBytes($resetCode), $rSalt, $rIter, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
     try { $rHash = ($kdf.GetBytes(32) | ForEach-Object { $_.ToString("x2") }) -join "" } finally { $kdf.Dispose() }
     $rec = [ordered]@{
-        v = 1; username = [string]$Meta.seed_username; iterations = $rIter; code_hash = $rHash
+        v = 2; iterations = $rIter; code_hash = $rHash
         salt = (($rSalt | ForEach-Object { $_.ToString("x2") }) -join "")
         expires = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 1800
     }
     New-Item -ItemType Directory -Force -Path (Split-Path $resetDst) | Out-Null
     [System.IO.File]::WriteAllText($resetDst, ($rec | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding($false)))
-    Log ("ออกรหัสกู้ Superadmin '{0}' (หมดอายุ 30 นาที)" -f $Meta.seed_username)
+    Log "ออกรหัสกู้ Superadmin (หมดอายุ 30 นาที)"
 } elseif (Test-Path $resetDst) {
     Remove-Item $resetDst -Force -ErrorAction SilentlyContinue
 }
@@ -267,7 +270,7 @@ if ($resetCode) {
     Write-Host ""
     Write-Host "   กู้รหัสผ่าน Superadmin: รหัสกู้ (ใช้ได้ครั้งเดียว หมดอายุใน 30 นาที)" -ForegroundColor Yellow
     Write-Host ("        {0}" -f $show) -ForegroundColor Yellow
-    Write-Host "   เปิดโปรแกรมบนเครื่องนี้ → ใส่รหัสกู้ + รหัสผ่านใหม่ (เชื่อมศูนย์กลางอยู่ต้องใส่รหัสผู้ดูแลศูนย์กลางด้วย)" -ForegroundColor Yellow
+    Write-Host "   เปิดโปรแกรมบนเครื่องนี้ → ใส่ชื่อบัญชี Super Admin + รหัสกู้ + รหัสผ่านใหม่ (เชื่อมศูนย์กลางอยู่ต้องใส่รหัสผู้ดูแลศูนย์กลางด้วย)" -ForegroundColor Yellow
     Write-Host "   อย่าส่งรหัสกู้ให้ใคร และอย่าถ่ายรูปเก็บไว้" -ForegroundColor Yellow
     Write-Host ""
 }

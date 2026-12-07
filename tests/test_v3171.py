@@ -71,13 +71,13 @@ def test_standalone():
 
     write_reset("ABCDEFGHJKLM")
     check("มีไฟล์กู้ → state โชว์กล่องกู้", c.get("/api/auth/state").get_json()["superadmin_reset"] is True)
-    r = c.post("/api/auth/superadmin-reset", json={"code": "ZZZZ-ZZZZ-ZZZZ", "password": NEW_PW, "password2": NEW_PW})
+    r = c.post("/api/auth/superadmin-reset", json={"username": "Superadmin", "code": "ZZZZ-ZZZZ-ZZZZ", "password": NEW_PW, "password2": NEW_PW})
     check("รหัสกู้ผิด → 401", r.status_code == 401, r.status_code)
-    r = c.post("/api/auth/superadmin-reset", json={"code": "ABCD-EFGH-JKLM", "password": NEW_PW, "password2": "x"})
+    r = c.post("/api/auth/superadmin-reset", json={"username": "Superadmin", "code": "ABCD-EFGH-JKLM", "password": NEW_PW, "password2": "x"})
     check("รหัสใหม่สองช่องไม่ตรง → 400", r.status_code == 400)
     check("ไฟล์กู้ยังอยู่หลังกรอกผิด", RESET.exists())
     db.reset_auth_fails("sareset")
-    r = c.post("/api/auth/superadmin-reset", json={"code": "abcd-efgh-jklm", "password": NEW_PW, "password2": NEW_PW})
+    r = c.post("/api/auth/superadmin-reset", json={"username": "Superadmin", "code": "abcd-efgh-jklm", "password": NEW_PW, "password2": NEW_PW})
     check("รหัสกู้ถูก (พิมพ์เล็ก/มีขีดได้) → สำเร็จ", r.status_code == 200 and r.get_json().get("ok"), r.get_data(as_text=True)[:200])
     check("เข้าระบบให้ทันที", c.get("/api/me").status_code == 200)
     check("ไฟล์กู้ถูกลบ (ใช้ครั้งเดียว)", not RESET.exists())
@@ -95,10 +95,12 @@ def test_expired_and_invalid():
           c.get("/api/auth/state").get_json()["superadmin_reset"] is False and not RESET.exists())
     RESET.write_text("{broken", encoding="utf-8")
     check("ไฟล์เสีย → 404 และถูกลบ",
-          c.post("/api/auth/superadmin-reset", json={"code": "x"}).status_code == 404 and not RESET.exists())
-    write_reset("ABCDEFGHJKLM", username="nobody")
+          c.post("/api/auth/superadmin-reset", json={"username": "Superadmin", "code": "x"}).status_code == 404 and not RESET.exists())
+    write_reset("ABCDEFGHJKLM")
+    r = c.post("/api/auth/superadmin-reset", json={"username": "nobody", "code": "ABCDEFGHJKLM", "password": NEW_PW, "password2": NEW_PW})
+    check("ชื่อที่กรอกไม่ใช่ Super Admin ในเครื่อง → 400", r.status_code == 400)
     r = c.post("/api/auth/superadmin-reset", json={"code": "ABCDEFGHJKLM", "password": NEW_PW, "password2": NEW_PW})
-    check("ชื่อในไฟล์ไม่ใช่ Super Admin ในเครื่อง → 400", r.status_code == 400)
+    check("ไม่กรอกชื่อบัญชี → 400", r.status_code == 400)
     RESET.unlink(missing_ok=True)
 
 
@@ -112,17 +114,17 @@ def test_hub():
         c = server.app.test_client()
         write_reset("ABCDEFGHJKLM")
         check("state บอกว่าต้องใช้รหัสผู้ดูแล", c.get("/api/auth/state").get_json()["superadmin_reset_hub"] is True)
-        r = c.post("/api/auth/superadmin-reset", json={"code": "ABCDEFGHJKLM", "password": "hubpass1", "password2": "hubpass1"})
+        r = c.post("/api/auth/superadmin-reset", json={"username": "Superadmin", "code": "ABCDEFGHJKLM", "password": "hubpass1", "password2": "hubpass1"})
         check("ไม่กรอกรหัสผู้ดูแล → 400 need_admin_token", r.status_code == 400 and r.get_json().get("need_admin_token"))
         server.hub.sync_members = lambda *a, **k: {"ok": True, "admin": False, "admin_ready": True}
-        r = c.post("/api/auth/superadmin-reset", json={"code": "ABCDEFGHJKLM", "password": "hubpass1",
+        r = c.post("/api/auth/superadmin-reset", json={"username": "Superadmin", "code": "ABCDEFGHJKLM", "password": "hubpass1",
                                                          "password2": "hubpass1", "admin_token": "bad"})
         check("รหัสผู้ดูแลผิด → 401 · รหัสผ่านไม่เปลี่ยน", r.status_code == 401
               and login(server.app.test_client(), NEW_PW).status_code == 200)
         db.reset_auth_fails("sareset")
         server.hub.sync_members = lambda *a, **k: {"ok": True, "admin": True}
         server._admin_bind = lambda user, token, pw, reason="": calls.append((user["username"], token, reason)) or {"ok": True}
-        r = c.post("/api/auth/superadmin-reset", json={"code": "ABCDEFGHJKLM", "password": "hubpass1",
+        r = c.post("/api/auth/superadmin-reset", json={"username": "Superadmin", "code": "ABCDEFGHJKLM", "password": "hubpass1",
                                                          "password2": "hubpass1", "admin_token": "good"})
         check("รหัสผู้ดูแลถูก → สำเร็จ และผูกสิทธิ์ผู้ดูแลด้วยรหัสใหม่", r.status_code == 200
               and calls == [("Superadmin", "good", "sa_reset")], (r.status_code, calls))
@@ -138,7 +140,7 @@ def test_static():
     print("หน้าจอ / ตัวติดตั้ง / แพ็กเกจ")
     html = (APP / "frontend" / "index.html").read_text(encoding="utf-8")
     check("หน้าเข้าสู่ระบบมีกล่องกู้ Superadmin + ช่องรหัสผู้ดูแล",
-          all(k in html for k in ('id="authSaResetBox"', 'id="saCode"', 'id="saToken"', "/api/auth/superadmin-reset",
+          all(k in html for k in ('id="authSaResetBox"', 'id="saUser"', 'id="saCode"', 'id="saToken"', "/api/auth/superadmin-reset",
                                   "showSaReset(true)")))
     check("สไตล์ซ่อนกล่องอื่นอยู่นอกบล็อกธีม (apply.py ทับบล็อกธีมใหม่ได้ไม่หาย)",
           ".login-card.sa-reset" in html and html.index(".login-card.sa-reset") < html.index("ธีม Liquid Glass (สไตล์ iOS 26)"))
@@ -146,6 +148,10 @@ def test_static():
     check("Install.ps1 มีโหมด -ResetSuperadmin ที่ต้องผ่านรหัสเริ่มติดตั้ง และห้ามใช้กับ -Silent",
           "[switch]$ResetSuperadmin" in ps and "superadmin_reset.json" in ps and "-Silent ไม่ได้" in ps
           and ps.index("Test-GatePassword $Password") < ps.index("$ResetSuperadmin) {"))
+    check("ตรวจโหมดกู้ (Silent/ยังไม่เคยติดตั้ง) ก่อนปิดโปรแกรมและคัดลอกไฟล์",
+          ps.index("$ResetSuperadmin -and $Silent") < ps.index("Get-CimInstance Win32_Process")
+          and ps.index("$ResetSuperadmin -and -not (Test-Path") < ps.index("Get-CimInstance Win32_Process"))
+    check("ไฟล์กู้ไม่ผูกชื่อบัญชีจากชุดติดตั้ง (ผู้กู้เลือกบัญชีเอง)", "username = [string]$Meta.seed_username" not in ps)
     bat = (ROOT / "tools" / "installer" / "กู้รหัส Superadmin.bat").read_text(encoding="utf-8")
     check("กู้รหัส Superadmin.bat เรียก Install.ps1 -ResetSuperadmin", 'Install.ps1" -ResetSuperadmin' in bat)
     rel = (ROOT / "tools" / "release.py").read_text(encoding="utf-8")
