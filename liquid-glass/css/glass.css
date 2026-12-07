@@ -1,0 +1,129 @@
+/* วัสดุกระจก 3 ระดับ
+   ระดับ 0 ทึบ   : ค่าเริ่มต้น / ลดความโปร่งใส / contrast สูง / forced-colors
+   ระดับ 1 ฝ้า   : backdrop-filter blur(20px) saturate(180%) (ทุกเบราว์เซอร์ที่รองรับ)
+   ระดับ 2 หักเห : refraction.js เติม .is-refracting + --lg-filter (เฉพาะ Chromium)
+   กฎ backdrop root: พ่อของ .lg-glass ห้ามมี opacity<1 / filter / backdrop-filter / mask / clip-path / mix-blend-mode */
+
+:root {
+  --lg-fill: rgba(255, 255, 255, .12);
+  --lg-solid: rgba(20, 22, 40, .92);
+  --lg-rim: rgba(255, 255, 255, .35);
+  --lg-tint-c: rgba(59, 130, 246, .42);
+  --lg-frost: blur(20px) saturate(180%);
+}
+
+.lg-glass {
+  position: relative;
+  isolation: isolate;
+  --lg-scrim-a: .32;
+  --lg-tint: transparent;
+  --lg-glow: 0;
+}
+.lg-glass--scrim { --lg-scrim-a: .55; }
+.lg-glass--tinted { --lg-tint: var(--lg-tint-c); }
+.lg-glass--clear { --lg-scrim-a: 0; --lg-fill: rgba(255, 255, 255, .05); }
+
+.lg-glass::before,
+.lg-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* ตัววัสดุ (ระดับ 0 เป็นค่าเริ่มต้น) */
+.lg-glass::before {
+  z-index: -2;
+  background: var(--lg-solid);
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, .18),
+    0 14px 34px -12px rgba(4, 6, 24, .55);
+}
+
+/* ขอบนูน 3 มิติ + ไฮไลต์มุมซ้ายบน + แสงเรืองตามเมาส์ */
+.lg-glass::after {
+  z-index: -1;
+  background:
+    radial-gradient(160px circle at var(--lg-gx, 30%) var(--lg-gy, 0%), rgba(255, 255, 255, calc(.18 * var(--lg-glow))), transparent 70%),
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 42%),
+    linear-gradient(135deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, .05));
+  box-shadow:
+    inset 0 0 0 1px var(--lg-rim),
+    inset 1px 1px 0 rgba(255, 255, 255, .5),
+    inset 3px 4px 8px -4px rgba(255, 255, 255, .35),
+    inset -3px -4px 8px -4px rgba(0, 0, 0, .28),
+    inset 0 -10px 20px -12px rgba(0, 0, 0, .25);
+}
+
+/* ระดับ 1: ฝ้า */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg-glass::before {
+    background:
+      linear-gradient(var(--lg-tint), var(--lg-tint)),
+      linear-gradient(var(--lg-fill), var(--lg-fill)),
+      linear-gradient(rgb(8 10 28 / var(--lg-scrim-a)), rgb(8 10 28 / var(--lg-scrim-a)));
+    -webkit-backdrop-filter: var(--lg-frost);
+    backdrop-filter: var(--lg-frost);
+  }
+  /* ระดับ 2: หักเห (ค่าเผื่อ = กระจกฝ้า ถ้าฟิลเตอร์ยังไม่พร้อม) */
+  .lg-glass.is-refracting::before {
+    -webkit-backdrop-filter: var(--lg-filter, blur(20px)) saturate(180%);
+    backdrop-filter: var(--lg-filter, blur(20px)) saturate(180%);
+  }
+  /* หยดแก้ว: ชิ้นเล็กที่ไม่มีลูก หักเหเฉพาะตอนกด/ลาก */
+  .lg-drop.is-refracting {
+    -webkit-backdrop-filter: var(--lg-filter, none);
+    backdrop-filter: var(--lg-filter, none);
+  }
+}
+
+/* ระดับ 0: ผู้ใช้หรือระบบขอให้ทึบ */
+:root[data-lg-tier="0"] .lg-glass::before,
+:root[data-lg-transparency="reduced"] .lg-glass::before,
+:root[data-lg-contrast="more"] .lg-glass::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: linear-gradient(var(--lg-tint), var(--lg-tint)), var(--lg-solid);
+}
+:root[data-lg-tier="0"] .lg-drop,
+:root[data-lg-transparency="reduced"] .lg-drop,
+:root[data-lg-contrast="more"] .lg-drop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-lg-contrast="more"] {
+  --lg-solid: rgba(6, 8, 22, .97);
+  --lg-rim: rgba(255, 255, 255, .85);
+  --c-text-2: #fff;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lg-glass::before,
+  .lg-glass.is-refracting::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: linear-gradient(var(--lg-tint), var(--lg-tint)), var(--lg-solid);
+  }
+  .lg-drop.is-refracting { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  :root { --lg-solid: rgba(6, 8, 22, .97); --lg-rim: rgba(255, 255, 255, .85); --c-text-2: #fff; }
+  .lg-glass::before,
+  .lg-glass.is-refracting::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: linear-gradient(var(--lg-tint), var(--lg-tint)), var(--lg-solid);
+  }
+}
+@media (forced-colors: active) {
+  .lg-glass::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .lg-glass::after { display: none; }
+  .lg-drop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  :focus-visible { outline-color: Highlight; }
+}

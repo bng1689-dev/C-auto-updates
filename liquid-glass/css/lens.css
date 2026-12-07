@@ -1,0 +1,35 @@
+/* ห้องทดลองเลนส์ (.lgl-*) */
+.lgl-wrap { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); align-items: start; }
+.lgl-stage {
+  position: relative; height: 440px; border-radius: 26px; overflow: hidden; cursor: crosshair;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .14) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .14) 0 1px, transparent 1px 32px),
+    repeating-radial-gradient(circle at 68% 40%, rgba(34, 211, 238, .55) 0 2px, transparent 2px 22px),
+    repeating-linear-gradient(135deg, #1d2b8f 0 18px, #3b1d8f 18px 36px, #0e5f7a 36px 54px),
+    #101540;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16);
+  touch-action: none;
+}
+.lgl-art { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; pointer-events: none; }
+.lgl-art__word { font-size: clamp(64px, 11vw, 132px); font-weight: 700; line-height: 1.1; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.lgl-art__word--sm { font-size: clamp(16px, 2.2vw, 24px); font-weight: 600; color: #fde68a; text-shadow: none; }
+.lgl-lens {
+  position: absolute; left: 0; top: 0; width: 200px; height: 200px; border-radius: 50%; --r: 100px;
+  cursor: grab; touch-action: none; transform-origin: center;
+}
+.lgl-lens.lgl-lens--drag { cursor: grabbing; }
+.lgl-lens:focus-visible { outline: 2px solid #fff; outline-offset: 4px; box-shadow: none; border-radius: 50%; }
+.lgl-panel { --r: 26px; border-radius: 26px; padding: 22px; display: grid; gap: 10px; }
+.lgl-panel .lg-btn--plain { margin-top: 8px; justify-self: start; }
+.lgl-note { font-size: 13px; font-weight: 500; line-height: 1.5; color: #fde68a; }
+.lgl-off { pointer-events: none; }
+.lgl-off .lgc-slider__thumb { background: rgba(255, 255, 255, .4); }
+.lgl-off .lgc-slider__fill { background: rgba(255, 255, 255, .25); }
+@media (max-width: 860px) {
+  .lgl-wrap { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .lgl-stage { height: 340px; }
+  .lgl-lens { width: 150px; height: 150px; --r: 75px; }
+}

@@ -1,0 +1,61 @@
+/* กราฟและการ์ดสถิติ (.lgv-*) */
+.lgv-stat { --r: 22px; border-radius: 22px; padding: 18px 18px 14px; display: grid; gap: 4px; align-content: start; }
+.lgv-stat__label { font-size: 15px; font-weight: 500; line-height: 1.45; color: var(--c-text-2); }
+.lgv-stat__value { font-size: clamp(28px, 3vw, 36px); font-weight: 700; line-height: 1.15; }
+.lgv-stat__value small { font-size: 15px; }
+.lgv-stat__delta { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; line-height: 1.45; }
+.lgv-stat__delta .lg-ico { width: 16px; height: 16px; }
+.lgv-stat__delta[data-dir="up"] .lg-ico { color: var(--c-good); }
+.lgv-stat__delta[data-dir="down"] .lg-ico { color: var(--c-bad); }
+.lgv-spark { display: block; width: 100%; height: 44px; margin-top: 6px; overflow: visible; }
+
+.lgv-card { --r: 26px; border-radius: 26px; padding: 22px; display: grid; gap: 10px; align-content: start; }
+.lgv-card__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 16px; }
+.lgv-card__title { font-size: 20px; line-height: 1.35; max-width: 34ch; }
+.lgv-card__sub { font-size: 14px; color: var(--c-text-2); line-height: 1.5; }
+.lgv-card__tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.lgv-viewbtn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px; border: 0; border-radius: 9999px; cursor: pointer;
+  background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); font-size: 14px; font-weight: 500; line-height: 1.45;
+}
+.lgv-viewbtn:hover { background: rgba(255, 255, 255, .18); }
+.lgv-viewbtn .lg-ico { width: 18px; height: 18px; }
+
+/* "บ่อ" สีเข้มคงที่ใต้กราฟ เพื่อให้สีพื้นแน่นอน */
+.lgv-plot { position: relative; height: 300px; border-radius: 16px; background: #0f1435; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); touch-action: pan-y; }
+.lgv-plot[hidden] { display: none; }
+.lgv-area { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lgv-area:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 16px; }
+.lgv-axis { font: 500 12px/1 var(--font); fill: #b8bdd6; font-variant-numeric: tabular-nums; }
+.lgv-tip {
+  position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3;
+  padding: 6px 10px; border-radius: 10px; background: #fff; color: #0f1435; font-size: 13px; line-height: 1.4; white-space: nowrap;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, .6);
+}
+.lgv-tip strong { font-size: 15px; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.lgv-tip__d { display: block; color: #4a5072; font-weight: 500; }
+.lgv-noscript { padding: 16px; color: var(--c-text-2); }
+.lgv-tablewrap { max-height: 300px; overflow: auto; border-radius: 16px; background: #0f1435; }
+.lgv-tablewrap[hidden] { display: none; }
+.lgv-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.lgv-table th, .lgv-table td { padding: 8px 14px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.lgv-table th:last-child, .lgv-table td:last-child { text-align: right; }
+.lgv-table thead th { position: sticky; top: 0; background: #161c46; font-weight: 600; }
+.lgv-note { font-size: 13px; font-weight: 500; color: var(--c-text-2); line-height: 1.5; }
+
+.lgv-bars { list-style: none; padding: 0; display: grid; gap: 14px; margin: 6px 0; }
+.lgv-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.lgv-bar__name { font-size: 15px; font-weight: 600; line-height: 1.4; display: grid; }
+.lgv-bar__name small { font-size: 13px; font-weight: 500; }
+.lgv-bar__track { grid-column: 1 / -1; grid-row: 2; height: 12px; border-radius: 4px; background: rgba(255, 255, 255, .08); }
+.lgv-bar__fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #338ced; }
+.lgv-bar__val { grid-column: 2; grid-row: 1; align-self: end; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* การ์ดกราฟกว้าง: ให้พื้นที่กราฟยืดเต็มความสูงที่เหลือ */
+.lgv-card--wide { align-content: stretch; grid-template-rows: auto auto minmax(300px, 1fr) auto; }
+.lgv-card--wide .lgv-plot { height: auto; min-height: 300px; }
+@media (max-width: 600px) {
+  .lgv-card--wide { grid-template-rows: auto auto minmax(240px, 1fr) auto; }
+  .lgv-card--wide .lgv-plot { min-height: 240px; }
+  .lgv-plot { height: 240px; }
+  .lgv-card__title { font-size: 18px; }
+}

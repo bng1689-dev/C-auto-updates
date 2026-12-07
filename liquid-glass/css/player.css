@@ -1,0 +1,40 @@
+/* การ์ดเครื่องเล่นเพลง (.lgp-*) */
+.lgp-card { --r: 30px; border-radius: 30px; padding: 22px; display: grid; gap: 16px; }
+.lgp-top { display: flex; gap: 16px; align-items: center; }
+.lgp-cover {
+  --h1: 212; --h2: 268;
+  flex: none; width: 88px; height: 88px; border-radius: 18px;
+  background:
+    radial-gradient(70% 70% at 30% 25%, hsl(var(--h1) 95% 72% / .95), transparent 70%),
+    radial-gradient(80% 80% at 80% 90%, hsl(var(--h2) 85% 60% / .95), transparent 70%),
+    linear-gradient(135deg, hsl(var(--h1) 70% 35%), hsl(var(--h2) 70% 28%));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25), 0 10px 24px -10px rgba(0, 0, 0, .6);
+  transition: background .4s;
+}
+.lgp-meta { display: grid; gap: 4px; justify-items: start; }
+.lgp-title { font-size: 20px; font-weight: 600; line-height: 1.35; }
+.lgp-artist { font-size: 15px; color: var(--c-text-2); line-height: 1.45; }
+.lgp-viz { display: flex; align-items: flex-end; justify-content: space-between; gap: 3px; height: 44px; }
+.lgp-viz__bar {
+  flex: 1 1 0; height: 100%; border-radius: 3px; transform-origin: bottom; transform: scaleY(.2);
+  background: linear-gradient(180deg, rgba(167, 139, 250, .95), rgba(96, 165, 250, .75));
+}
+.lgp-seek { display: grid; gap: 4px; }
+.lgp-times { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.lgp-controls { display: flex; justify-content: center; align-items: center; gap: 18px; }
+.lgp-btn {
+  display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(255, 255, 255, .1); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
+  transition: background-color .15s, transform .25s var(--ease-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.lgp-btn:hover { background: rgba(255, 255, 255, .18); }
+.lgp-btn:active { transform: scale(.92); }
+.lgp-btn .lg-ico { width: 24px; height: 24px; }
+.lgp-btn--main { width: 68px; height: 68px; background: #fff; color: #141a4a; box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .6); }
+.lgp-btn--main:hover { background: #eef1ff; }
+.lgp-btn--main .lg-ico { width: 30px; height: 30px; }
+.lgp-btn--small { width: 44px; height: 44px; }
+.lgp-btn--small .lg-ico { width: 20px; height: 20px; }
+.lgp-volume { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+@media (prefers-reduced-motion: reduce) { .lgp-btn { transition: none; } }

@@ -1,0 +1,114 @@
+/* ตัวควบคุม (.lgc-*) — ห้ามใส่ opacity/filter บนกล่องที่มีกระจกหรือหยดแก้วอยู่ข้างใน */
+
+/* ---------- แถบนำทาง ---------- */
+.lgc-nav__track { position: relative; display: flex; gap: 2px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.lgc-nav__link {
+  position: relative; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 48px; padding: 8px 18px; border-radius: 9999px;
+  font-size: 15px; font-weight: 600; line-height: 1.45; text-decoration: none; color: rgba(255, 255, 255, .86);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  -webkit-tap-highlight-color: transparent;
+}
+.lgc-nav__link:hover { color: #fff; }
+.lgc-nav__link[aria-current="true"] { color: #fff; }
+.lgc-nav__link:focus-visible { outline-offset: -4px; box-shadow: none; border-radius: 9999px; }
+.lgc-nav__pill {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+  border-radius: 9999px; pointer-events: none; transform-origin: center;
+  background: rgba(255, 255, 255, .16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), inset 1px 1px 0 rgba(255, 255, 255, .35);
+}
+.lgc-nav__pill.is-refracting { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45), inset 2px 3px 6px -3px rgba(255, 255, 255, .5), 0 6px 18px -8px rgba(0, 0, 0, .5); }
+@media (max-width: 600px) {
+  .lgc-nav__track { justify-content: space-between; }
+  .lgc-nav__link { flex: 1 1 0; flex-direction: column; gap: 2px; padding: 6px 4px; min-height: 56px; font-size: 13px; justify-content: center; }
+}
+
+/* ---------- สวิตช์ ---------- */
+.lgc-switch {
+  position: relative; flex: none; width: 56px; height: 32px; padding: 0; border: 0; cursor: pointer;
+  border-radius: 9999px; background: rgba(255, 255, 255, .18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), inset 0 2px 4px rgba(0, 0, 0, .25);
+  touch-action: pan-y; -webkit-tap-highlight-color: transparent;
+}
+.lgc-switch::after { content: ""; position: absolute; inset: -8px -4px; } /* เป้ากด 48px */
+.lgc-switch__fill {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 9999px;
+  background: #2fb24a; opacity: 0; transition: opacity .2s;
+}
+.lgc-switch[aria-checked="true"] .lgc-switch__fill { opacity: 1; }
+.lgc-switch__thumb {
+  position: absolute; left: 0; top: 2px; width: 28px; height: 28px; border-radius: 50%;
+  background: #fff; pointer-events: none; transform-origin: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 0 0 .5px rgba(0, 0, 0, .1);
+  transition: background-color .15s;
+}
+.lgc-switch__thumb.is-refracting { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), inset 2px 3px 5px -2px rgba(255, 255, 255, .6), 0 4px 12px rgba(0, 0, 0, .35); }
+.lgc-switch[aria-disabled="true"] { cursor: not-allowed; background: rgba(255, 255, 255, .08); }
+.lgc-switch[aria-disabled="true"] .lgc-switch__thumb { background: rgba(255, 255, 255, .45); }
+:root[data-lg-contrast="more"] .lgc-switch { box-shadow: inset 0 0 0 2px #fff; }
+
+.lgc-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, .12); }
+.lgc-row:first-of-type { border-top: 0; }
+.lgc-row__text { display: grid; gap: 2px; }
+.lgc-row__label { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.lgc-row__hint { font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--c-text-2); }
+
+/* ---------- segmented ---------- */
+.lgc-seg {
+  position: relative; display: inline-flex; padding: 3px; gap: 0; border-radius: 9999px;
+  background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 1px 3px rgba(0, 0, 0, .25);
+  user-select: none; -webkit-user-select: none;
+}
+.lgc-seg__opt { position: relative; cursor: pointer; }
+.lgc-seg__opt input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.lgc-seg__opt span {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 6px 14px;
+  border-radius: 9999px; font-size: 14px; font-weight: 500; line-height: 1.45; white-space: nowrap; color: rgba(255, 255, 255, .82);
+}
+.lgc-seg__opt input:checked + span { color: #fff; font-weight: 600; }
+.lgc-seg__opt input:focus-visible + span { outline: 2px solid #fff; outline-offset: -3px; }
+.lgc-seg__pill {
+  position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; border-radius: 9999px; pointer-events: none;
+  background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25), 0 2px 8px -2px rgba(0, 0, 0, .35);
+}
+.lgc-seg__pill.is-refracting { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5), inset 2px 3px 6px -3px rgba(255, 255, 255, .5); }
+
+/* ---------- slider ---------- */
+.lgc-slider { position: relative; display: block; height: 32px; touch-action: pan-y; }
+.lgc-slider::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 8px; margin-top: -4px; border-radius: 9999px;
+  background: rgba(255, 255, 255, .18); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3);
+}
+.lgc-slider__fill { position: absolute; left: 0; top: 50%; height: 8px; margin-top: -4px; width: 0; border-radius: 9999px; background: linear-gradient(90deg, #60a5fa, #a78bfa); pointer-events: none; }
+.lgc-slider__thumb {
+  position: absolute; left: 0; top: 2px; width: 28px; height: 28px; border-radius: 50%; pointer-events: none;
+  background: #fff; transform-origin: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+}
+.lgc-slider__thumb.is-refracting { background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .75), inset 2px 3px 5px -2px rgba(255, 255, 255, .6), 0 4px 12px rgba(0, 0, 0, .35); }
+.lgc-slider__input {
+  position: absolute; inset: -8px 0; width: 100%; height: calc(100% + 16px); margin: 0; opacity: 0; cursor: pointer; z-index: 1;
+}
+.lgc-slider:has(.lgc-slider__input:focus-visible) .lgc-slider__thumb { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* ---------- ปุ่ม ---------- */
+[data-lg-btn] { transform-origin: center; }
+.lgc-on { --lg-tint: rgba(236, 72, 153, .45); }
+
+/* ---------- ปุ่ม morph ---------- */
+.lgc-morph { display: inline-block; vertical-align: top; --r: 24px; border-radius: 24px; overflow: clip; overflow-clip-margin: 30px; }
+.lgc-morph__toggle {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 22px;
+  border: 0; background: none; cursor: pointer; border-radius: 9999px;
+  font-size: 15px; font-weight: 600; line-height: 1.45; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  white-space: nowrap;
+}
+.lgc-morph__panel { display: grid; gap: 4px; padding: 0 16px 14px; width: 300px; max-width: calc(100vw - 48px); position: relative; }
+.lgc-morph__panel[hidden] { display: none; }
+.lgc-quick { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, .14); }
+.lgc-quick__label { font-size: 15px; font-weight: 500; line-height: 1.45; }
+.lgc-morph__close {
+  position: absolute; top: -44px; right: 8px; width: 40px; height: 40px; border: 0; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; background: rgba(255, 255, 255, .12);
+}
+.lgc-morph__close:hover { background: rgba(255, 255, 255, .2); }
