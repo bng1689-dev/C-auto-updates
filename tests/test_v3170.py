@@ -117,6 +117,12 @@ def test_frontend():
     check("สคริปต์ปฏิกิริยามีชุดเดียว", html.count('<script id="lg-react">') == 1)
     check("ธีมอยู่ก่อน </style> เดียว", html.count("</style>") == 1 and html.index("v3.17.0: เกลา") < html.index("</style>"))
     check("ทุกเอฟเฟกต์เคารพการลดการเคลื่อนไหว", html.count("prefers-reduced-motion") >= 3)
+    style = html[:html.index("</style>")]
+    check("พื้นทึบเพื่อการเข้าถึงอยู่หลังชั้นกระจกทุกชั้น (ชนะเสมอ)",
+          style.rindex("prefers-reduced-transparency") > style.rindex("v3.17.0: ตอบสนอง")
+          and style.rindex("prefers-reduced-transparency") > style.rindex("v3.17.0: เกลา"))
+    js = html[html.index('<script id="lg-react">'):]
+    check("แสงตามเมาส์ฟังการเปลี่ยนค่าลดการเคลื่อนไหวระหว่างเปิดโปรแกรม", "addEventListener(\"change\"" in js and "mq.matches" in js)
     src = (APP / "desktop.py").read_text(encoding="utf-8")
     check("desktop.py ต่อ split_hook ให้ worker", "server.manager.split_hook = _make_split_hook(win)" in src)
     check("โหมดเบราว์เซอร์ล้าง split_hook", "server.manager.split_hook = None" in src)
