@@ -63,7 +63,7 @@
 
   /* ---------- การตั้งค่า ---------- */
   const KEY = 'lg.settings.v1';
-  const DEFAULTS = { motion: true, refraction: true, transparency: false, contrast: false };
+  const DEFAULTS = { motion: false, refraction: true, transparency: false, contrast: false };
   let state = Object.assign({}, DEFAULTS);
   try {
     const saved = JSON.parse(root.localStorage.getItem(KEY) || 'null');
