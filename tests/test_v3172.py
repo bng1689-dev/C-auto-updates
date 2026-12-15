@@ -168,6 +168,31 @@ def test_frontend():
     check("ขอบการ์ดเรืองแสงตามเมาส์ (ปิดเองเมื่อลดภาพเคลื่อนไหว/จอสัมผัส)",
           ".gb-ring" in html and "conic-gradient" in html and '"pointermove"' in html
           and 'matchMedia("(prefers-reduced-motion:reduce)")' in html)
+    th = html[html.index('<style id="theme-aether-glass">'):]
+    th = th[:th.index("</style>")]
+    check("ธีม Aether: ต่อท้ายก่อน </head> · พื้น #05080f + Aurora · กระจก blur 22px · ปุ่ม/ช่องกรอก/KPI/เมนู",
+          html.index('<style id="theme-aether-glass">') < html.index("</head>")
+          and "#05080f" in th and "rgba(16,185,129" in th and "rgba(139,92,246" in th and "background-attachment:fixed" in th
+          and "rgba(11,16,28,.64)" in th and "blur(22px) saturate(145%)" in th and "rgba(45,212,191,.32)" in th
+          and "linear-gradient(135deg,#2dd4bf,#10b981)" in th and "#031512" in th and "rgba(6,10,18,.72)" in th
+          and "#f8fafc" in th and "tabular-nums" in th and ".nav-item.active .ic{color:#2dd4bf" in th)
+    check("Scroll Reveal: ปิด animation เดิม · สถานะเริ่ม/แสดงผล · ลดภาพเคลื่อนไหว",
+          ".view:not(.hidden) > *{animation:none!important}" in th and "translateY(24px)" in th
+          and ".is-revealed{opacity:1;transform:translateY(0)}" in th and "prefers-reduced-motion:reduce" in th)
+    sr = html[html.index('<script id="scroll-reveal-init">'):]
+    sr = sr[:sr.index("</script>")]
+    check("สคริปต์ Reveal: IntersectionObserver 0.08 · unobserve · stagger 80ms สูงสุด 320ms · MutationObserver · คลิกเมนู",
+          "threshold: 0.08" in sr and "obs.unobserve(entry.target)" in sr and "* 80, 320" in sr
+          and "MutationObserver" in sr and '".nav-item"' in sr and html.index('<script id="scroll-reveal-init">') < html.index("</body>"))
+    check("รีวิว: เนื้อหาที่วาดใหม่ในการ์ดที่เผยแล้วไม่กระพริบ · ล้าง delay หลังเผย · คืนการยกการ์ดตอน hover",
+          'parentElement.closest("[data-scroll-reveal]")' in sr and 'el.style.transitionDelay = ""' in sr
+          and ".tile[data-scroll-reveal].is-revealed:hover{transform:translateY(-3px)}" in th)
+    check("รีวิว: โทนสีหลักทั้งระบบ (--grad/--acc · โลโก้ SVG · checkbox · ลิงก์) เป็น Teal→Emerald→Violet",
+          "--grad:linear-gradient(135deg,#2dd4bf,#34d399 52%,#8b5cf6)" in th and "#lgAuth stop:nth-child(1)" in th
+          and "accent-color:#2dd4bf" in th and ".link{color:#2dd4bf}" in th
+          and 'ctx.fillStyle="#ff2d95"' not in html)
+    check("กราฟ drawBars ใช้โทน #2dd4bf → #34d399 → #8b5cf6",
+          'grad.addColorStop(0,"#2dd4bf"); grad.addColorStop(.55,"#34d399"); grad.addColorStop(1,"#8b5cf6");' in html)
 
 
 def test_unfinished():
