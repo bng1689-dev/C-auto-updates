@@ -14,6 +14,7 @@ from pathlib import Path
 
 TEST_DATA = Path(tempfile.mkdtemp(prefix="crimes_test_v3172_"))
 os.environ["CRIMES_DATA_DIR"] = str(TEST_DATA / "data")
+os.environ["CRIMES_UPLOAD_DIR"] = str(TEST_DATA / "uploads")
 from _app import APP  # noqa: E402
 
 from backend import server  # noqa: E402
@@ -113,7 +114,8 @@ def test_throttle():
         run(o, clock, [2.0])
         check("รายชื่อที่ 71 เร็วกว่า 9 นาที → พักจนเลขแรกพ้น 9 นาที (ยาวกว่า 2–3 นาที)",
               len(o.sleeps) == 1 and abs(o.sleeps[0] - 400) < 1e-6, o.sleeps)
-        check("แจ้งบนหน้าจอว่ากำลังพัก", "พัก" in o.message and any("ครบ 70" in m for m in o.logs))
+        check("แจ้งว่ากำลังพักกี่นาที แล้วล้างข้อความพักเมื่อพักจบ",
+              any("ครบ 70" in m and "พัก 6.7 นาที" in m for m in o.logs) and "กำลังพัก" not in o.message, (o.message, o.logs[-2:]))
 
         o = fake(clock)
         run(o, clock, [7.5] * 70 + [1.0])        # 70 รายชื่อใน 525 วินาที แล้วรายชื่อที่ 71
@@ -163,6 +165,88 @@ def test_frontend():
               and "เร็วสุด" not in sp and "· เร็ว<" not in sp, vals)
     check("ไม่มีช่องตั้งข้อความเหตุผลหลายข้อความแล้ว", 'id="setReasons"' not in html)
     check("ล้างหน้าหลังเริ่มรอบ → เหตุผลกลับเป็น ค้น", 'cr.value = "ค้น"' in html)
+    check("ขอบการ์ดเรืองแสงตามเมาส์ (ปิดเองเมื่อลดภาพเคลื่อนไหว/จอสัมผัส)",
+          ".gb-ring" in html and "conic-gradient" in html and '"pointermove"' in html
+          and 'matchMedia("(prefers-reduced-motion:reduce)")' in html)
+
+
+def test_unfinished():
+    print("โหลดงานที่ยังไม่เสร็จ + ทำต่อจากไฟล์ที่โหลด")
+    import openpyxl
+    from urllib.parse import quote, unquote
+    su = server._strip_unfinished
+    check("ตัดคำท้าย _ยังไม่เสร็จ ออกตอนอัปโหลดคืน",
+          su("งาน_ยังไม่เสร็จ.xlsx") == "งาน.xlsx" and su("งาน_ยังไม่เสร็จ (1).xlsx") == "งาน.xlsx"
+          and su("งาน ยังไม่เสร็จ.xlsx") == "งาน.xlsx")
+    check("ชื่อปกติ/ชื่อที่มีแต่คำนี้/ไม่มีตัวคั่น ไม่ถูกแตะ", su("งาน.xlsx") == "งาน.xlsx"
+          and su("ยังไม่เสร็จ.xlsx") == "ยังไม่เสร็จ.xlsx" and su("รายชื่อที่ยังไม่เสร็จ.xlsx") == "รายชื่อที่ยังไม่เสร็จ.xlsx")
+    src = (APP / "backend" / "worker.py").read_text(encoding="utf-8")
+    check("ระหว่างพักกด หยุด ได้ · บันทึกไฟล์ได้ระหว่างพัก",
+          "self._sleep_interruptible(rest)" in src and "_service_save" in src)
+    check("หน้าจอบอกว่าพักกี่นาที (นับถอยหลัง) และล้างข้อความเมื่อพักจบ",
+          "พัก {mins:.1f} นาที" in src and "เหลืออีก {m}:{sec:02d} นาที" in src and "self.message = prev if prev" in src and "_rest_until" in src)
+    html = (APP / "frontend" / "index.html").read_text(encoding="utf-8")
+    check("กดหยุดแล้วยังมีปุ่มโหลดไฟล์ที่ทำถึงปัจจุบัน",
+          '["stopped","done","error","idle"].includes(s.state) && s.current_path' in html)
+
+    server.app.config["TESTING"] = True
+    c = server.app.test_client()
+    r = c.post("/api/setup", json={"username": "admin1", "password": "secret9", "password2": "secret9",
+                                   "display_name": "แอดมิน"})
+    check("ตั้งเครื่อง", r.status_code == 200, r.get_data(as_text=True)[:200])
+
+    def mk(name, results):
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.cell(row=1, column=2, value="เลขบัตร")
+        for i, res in enumerate(results):
+            ws.cell(row=2 + i, column=2, value=str(1100000000000 + i * 7))
+            if res:
+                ws.cell(row=2 + i, column=6, value=res)
+        fp = TEST_DATA / name
+        wb.save(fp)
+        return fp
+
+    def up(fp, name):
+        with open(fp, "rb") as fh:
+            r = c.post("/api/upload", data={"file": (fh, name)}, content_type="multipart/form-data")
+        return r.status_code, r.get_json() or {}
+
+    def dl_name(path):
+        r = c.get("/api/download?path=" + quote(path))
+        cd = r.headers.get("Content-Disposition", "")
+        m = re.search(r"filename\*=UTF-8''([^;]+)", cd)
+        return r.status_code, unquote(m.group(1)) if m else cd
+
+    st, j = up(mk("งาน.xlsx", [" - ", "", "", " - "]), "งาน.xlsx")
+    check("อัปโหลดงาน 4 แถว", st == 200, str(j)[:200])
+    path = (j.get("job") or {}).get("path", "")
+    code, nm = dl_name(path)
+    check("โหลดกลางทาง → ชื่อลงท้าย _ยังไม่เสร็จ (ไม่ใส่ตัวเลข)",
+          code == 200 and nm.endswith("_ยังไม่เสร็จ.xlsx") and "ชื่อ)" not in nm, f"{code} {nm}")
+
+    st, j2 = up(mk("งาน_ยังไม่เสร็จ.xlsx", [" - ", " - ", "", ""]), "งาน_ยังไม่เสร็จ.xlsx")
+    p2 = (j2.get("job") or {}).get("path", "")
+    check("อัปโหลดไฟล์ _ยังไม่เสร็จ คืน → เก็บเป็นชื่อเดิม (ทำต่อไฟล์เดิม)",
+          st == 200 and Path(p2).name == "งาน.xlsx", f"{st} {p2}")
+    pr = engine.scan_progress(p2, "B", engine.RESULT_COL)
+    check("แถวที่ค้นแล้วไม่ค้นซ้ำ (เหลือ 2 แถว)", pr.get("pending") == 2, str(pr))
+
+    st, j4 = up(mk("งาน_ยังไม่เสร็จ (1).xlsx", [" - ", "", "", ""]), "งาน_ยังไม่เสร็จ (1).xlsx")
+    check("ไฟล์เก่าที่ผลน้อยกว่าในเครื่อง → ไม่เขียนทับ (409)", st == 409 and "ไม่เขียนทับ" in j4.get("error", ""), str(j4))
+    check("ไฟล์ในเครื่องยังอยู่ครบ", engine.scan_progress(p2, "B", engine.RESULT_COL).get("ok") == 2)
+    orig = W.is_busy
+    W.is_busy = lambda self: True
+    try:
+        st, j5 = up(mk("งาน_ยังไม่เสร็จ.xlsx", [" - ", " - ", " - ", ""]), "งาน_ยังไม่เสร็จ.xlsx")
+    finally:
+        W.is_busy = orig
+    check("ระหว่างกำลังค้นไฟล์นั้น → ไม่รับไฟล์คืน (409)", st == 409 and "หยุด" in j5.get("error", ""), str(j5))
+    check("ไม่มีไฟล์ชั่วคราวค้าง", not list(Path(p2).parent.glob(".upload_*")))
+
+    st, j3 = up(mk("เสร็จ.xlsx", [" - ", " - "]), "เสร็จ.xlsx")
+    code, nm = dl_name((j3.get("job") or {}).get("path", ""))
+    check("งานครบทุกแถว → ไม่มีคำ ยังไม่เสร็จ", code == 200 and "ยังไม่เสร็จ" not in nm, f"{code} {nm}")
 
 
 def main():
@@ -170,6 +254,7 @@ def main():
     test_speed()
     test_throttle()
     test_frontend()
+    test_unfinished()
     print(f"\nผล: ผ่าน {PASS} · ตก {FAIL}")
     return 1 if FAIL else 0
 
