@@ -140,9 +140,9 @@ def main():
     r = admin.post("/api/run/start", json={"account": "", "reason": "ตรวจประวัติ"})
     check("ส่ง reason ตอนกดเริ่มยังทำงาน", r.status_code == 200
           and engine.load_queue()[0].get("reason") == "ตรวจประวัติ")
-    r = admin.post("/api/run/speed", json={"level": 4})
+    r = admin.post("/api/run/speed", json={"level": 3})
     check("ตั้งความเร็วด้วย level ได้", r.status_code == 200
-          and r.get_json().get("speed") == 4, r.get_data(as_text=True))
+          and r.get_json().get("speed") == 3, r.get_data(as_text=True))
 
     print(f"\nผล: ผ่าน {PASS} · ตก {FAIL}")
     return 1 if FAIL else 0

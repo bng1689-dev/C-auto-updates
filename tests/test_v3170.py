@@ -115,7 +115,13 @@ def test_frontend():
     check("ธีม Liquid Glass มีชุดเดียว", html.count("ธีม Liquid Glass (สไตล์ iOS 26)") == 1)
     check("ฉบับเกลา v3.17.0 อยู่ในธีม", "v3.17.0: เกลาให้ประณีต" in html)
     check("สคริปต์ปฏิกิริยามีชุดเดียว", html.count('<script id="lg-react">') == 1)
-    check("ธีมอยู่ก่อน </style> เดียว", html.count("</style>") == 1 and html.index("v3.17.0: เกลา") < html.index("</style>"))
+    # v3.17.2: เพิ่มชุด override ธีม Aether (<style id="theme-aether-glass">) ได้อีกหนึ่งชุด ต่อท้ายก่อน </head>
+    first_close = html.index("</style>")
+    check("ธีมอยู่ก่อน </style> แรก (มีชุด override Aether เพิ่มได้ชุดเดียว)",
+          html.index("v3.17.0: เกลา") < first_close
+          and (html.count("</style>") == 1
+               or (html.count("</style>") == 2 and html.count('<style id="theme-aether-glass">') == 1
+                   and html.index('<style id="theme-aether-glass">') > first_close)))
     check("ทุกเอฟเฟกต์เคารพการลดการเคลื่อนไหว", html.count("prefers-reduced-motion") >= 3)
     style = html[:html.index("</style>")]
     check("พื้นทึบเพื่อการเข้าถึงอยู่หลังชั้นกระจกทุกชั้น (ชนะเสมอ)",

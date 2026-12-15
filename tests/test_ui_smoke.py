@@ -226,7 +226,7 @@ def main():
               page.locator("#rbSpeedBox").count() == 0)
         check("มีไฟล์แต่ยังไม่เลือกเหตุผล/ความเร็ว → LOGIN CRIMES กดไม่ได้",
               page.eval_on_selector("#btnStart", "el => el.disabled") is True)
-        page.select_option("#cfgReason", "random")
+        page.select_option("#cfgReason", "ค้น")
         page.wait_for_timeout(150)
         check("เลือกเหตุผลแล้วแต่ยังไม่เลือกความเร็ว → ยังกดไม่ได้",
               page.eval_on_selector("#btnStart", "el => el.disabled") is True)
