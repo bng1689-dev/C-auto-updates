@@ -67,7 +67,7 @@ class Clock:
 
 def fake(clock, stop=False):
     o = types.SimpleNamespace(BATCH_LIMIT=W.BATCH_LIMIT, BATCH_WINDOW=W.BATCH_WINDOW, BATCH_REST=W.BATCH_REST,
-                              _batch_start=None, _batch_count=0, message="", logs=[], sleeps=[])
+                              _search_times=[], message="", logs=[], sleeps=[], attempts=[])
     o._log = lambda m: o.logs.append(m)
 
     def sleep(sec):
@@ -78,12 +78,25 @@ def fake(clock, stop=False):
     return o
 
 
-def run(o, clock, n, step):
+def run(o, clock, steps):
+    """steps = รายการเวลาที่ใช้ค้นแต่ละเลข (วินาที) · จดเวลาที่ค้นจริงทุกครั้ง"""
     ok = True
-    for _ in range(n):
-        ok = W._throttle_batch(o) and ok
+    for step in steps:
+        if W._throttle_batch(o):
+            o.attempts.append(clock.t)
+        else:
+            ok = False
         clock.t += step
     return ok
+
+
+def max_in_window(times, win=540):
+    best, j = 0, 0
+    for i, t in enumerate(times):
+        while times[j] <= t - win:
+            j += 1
+        best = max(best, i - j + 1)
+    return best
 
 
 def test_throttle():
@@ -95,31 +108,38 @@ def test_throttle():
     worker.time = types.SimpleNamespace(time=clock.time, sleep=lambda s: None)
     try:
         o = fake(clock)
-        run(o, clock, 70, 2.0)                   # 70 รายชื่อใน 140 วินาที
-        check("70 รายชื่อแรกไม่พัก", o.sleeps == [] and o._batch_count == 70)
-        W._throttle_batch(o)
-        check("รายชื่อที่ 71 เร็วกว่า 9 นาที → พักจนครบ 9 นาที (ยาวกว่า 2–3 นาที เพื่อไม่ให้ 9 นาทีใดเกิน 70)",
-              len(o.sleeps) == 1 and abs(o.sleeps[0] - 400) < 1e-6 and o._batch_count == 1, o.sleeps)
+        run(o, clock, [2.0] * 70)                # 70 รายชื่อใน 140 วินาที
+        check("70 รายชื่อแรกไม่พัก", o.sleeps == [] and len(o._search_times) == 70)
+        run(o, clock, [2.0])
+        check("รายชื่อที่ 71 เร็วกว่า 9 นาที → พักจนเลขแรกพ้น 9 นาที (ยาวกว่า 2–3 นาที)",
+              len(o.sleeps) == 1 and abs(o.sleeps[0] - 400) < 1e-6, o.sleeps)
         check("แจ้งบนหน้าจอว่ากำลังพัก", "พัก" in o.message and any("ครบ 70" in m for m in o.logs))
 
-        clock2 = Clock()
-        worker.time = types.SimpleNamespace(time=clock2.time, sleep=lambda s: None)
-        o = fake(clock2)
-        run(o, clock2, 70, 7.5)                  # 70 รายชื่อใน 525 วินาที (เกือบ 9 นาที)
-        W._throttle_batch(o)
+        o = fake(clock)
+        run(o, clock, [7.5] * 70 + [1.0])        # 70 รายชื่อใน 525 วินาที แล้วรายชื่อที่ 71
         check("ครบ 70 ใกล้ 9 นาที → พัก 2–3 นาที", len(o.sleeps) == 1 and 120 <= o.sleeps[0] <= 180, o.sleeps)
 
-        o = fake(clock2)
-        run(o, clock2, 69, 8.0)                  # 69 รายชื่อใน 552 วินาที — เลย 9 นาทีก่อนครบ 70
-        W._throttle_batch(o)
-        check("เลย 9 นาทีก่อนครบ 70 → เริ่มนับรอบใหม่ ไม่พัก", o.sleeps == [] and o._batch_count < 70, o._batch_count)
+        o = fake(clock)
+        run(o, clock, [8.0] * 69 + [1.0] * 5)    # 69 รายชื่อใน 552 วินาที — เลย 9 นาทีก่อนครบ 70
+        check("ค้นช้าเกือบ 9 นาทีแล้วเร่ง → ยังนับรายชื่อใน 9 นาทีล่าสุด ไม่รีเซ็ตทิ้ง (ไม่เกิน 70)",
+              max_in_window(o.attempts) <= 70 and len(o.attempts) == 74, (max_in_window(o.attempts), o.sleeps))
 
-        o = fake(clock2)
-        run(o, clock2, 210, 1.0)                 # ค้น 210 รายชื่อ (3 รอบ)
-        check("วนลูปจนครบ: 210 รายชื่อ = พัก 2 ครั้ง", len(o.sleeps) == 2, o.sleeps)
+        # รีวิว PR #52: จังหวะเปลี่ยน (ช้าตอนต้น เร็วตอนท้าย แล้วเร็วต่อ) — ทุกช่วง 9 นาทีต้องไม่เกิน 70
+        o = fake(clock)
+        steps = [9.0] * 10 + [0.5] * 59 + [0.5] * 150 + [20.0] * 30 + [0.3] * 200
+        run(o, clock, steps)
+        check("จังหวะผสม: ทุกช่วง 9 นาทีมีไม่เกิน 70 รายชื่อ", max_in_window(o.attempts) <= 70,
+              max_in_window(o.attempts))
+        check("จังหวะผสม: ค้นครบทุกเลข (วนจนครบ)", len(o.attempts) == len(steps), len(o.attempts))
+        check("ทุกครั้งที่พัก พักอย่างน้อย 2 นาที", all(s >= 120 for s in o.sleeps) and len(o.sleeps) >= 3, o.sleeps)
 
-        o = fake(clock2, stop=True)
-        run(o, clock2, 70, 1.0)
+        o = fake(clock)
+        run(o, clock, [1.0] * 210)               # ค้น 210 รายชื่อเร็ว ๆ
+        check("วนลูปจนครบ: 210 รายชื่อ ค้นครบ และทุกช่วง 9 นาทีไม่เกิน 70",
+              len(o.attempts) == 210 and max_in_window(o.attempts) <= 70, (len(o.attempts), o.sleeps))
+
+        o = fake(clock, stop=True)
+        run(o, clock, [1.0] * 70)
         check("กดหยุดระหว่างพัก → คืน False (หยุดรอบ)", W._throttle_batch(o) is False)
     finally:
         worker.time = real
