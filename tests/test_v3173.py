@@ -137,17 +137,17 @@ def test_browser():
         check("เมนูซ้ายเป็นกระจกใส (blur 12px)", "blur(12px)" in (r["side"] or ""), r["side"])
         # กระจกต้อง 'ดูดสี' จากลูกบอลแสงจริง: พิกเซลในการ์ดใต้ลูกบอลเขียวมีเขียว > แดง ชัดเจน
         png = page.locator("#view-dashboard .tile").first.screenshot()
-        from io import BytesIO
-        try:
-            from PIL import Image
-            im = Image.open(BytesIO(png)).convert("RGB")
-            w, h = im.size
-            px = [im.getpixel((int(w * fx), int(h * fy))) for fx in (.55, .7, .85) for fy in (.25, .8)]
-            g = sum(p[1] for p in px) / len(px)
-            rr = sum(p[0] for p in px) / len(px)
-            check("กระจกดูดสีลูกบอลแสง: เนื้อการ์ด KPI แรกอมเขียว (G > R + 12)", g > rr + 12, str(px))
-        except ImportError:
-            print("  · ข้ามการตรวจพิกเซล (ไม่มี Pillow)")
+        # อ่านพิกเซลด้วย canvas ของ Chromium เอง (ไม่พึ่ง Pillow) — ภาพหน้าจอจริงของการ์ด
+        import base64
+        px = page.evaluate("""async (u)=>{const im=new Image(); im.src=u; await im.decode();
+            const c=document.createElement('canvas'); c.width=im.width; c.height=im.height;
+            const x=c.getContext('2d'); x.drawImage(im,0,0); const out=[];
+            for(const fx of [.55,.7,.85]) for(const fy of [.25,.8]){
+              const d=x.getImageData(Math.floor(im.width*fx),Math.floor(im.height*fy),1,1).data; out.push([d[0],d[1],d[2]]);}
+            return out}""", "data:image/png;base64," + base64.b64encode(png).decode())
+        g = sum(p[1] for p in px) / len(px)
+        rr = sum(p[0] for p in px) / len(px)
+        check("กระจกดูดสีลูกบอลแสง: เนื้อการ์ด KPI แรกอมเขียว (G > R + 12)", g > rr + 12, str(px))
         b.close()
         real = [e for e in errs if "favicon" not in e]
         check("ไม่มี JavaScript error", not real, str(real))
