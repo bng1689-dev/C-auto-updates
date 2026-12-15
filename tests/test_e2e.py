@@ -204,8 +204,8 @@ def main():
               "เลข 12 หลัก 3 แถว" in msg, msg)
         check("บอกล่วงหน้าว่ามีเลขใช้ไม่ได้ 1 แถว", "ใช้ไม่ได้ 1 แถว" in msg, msg)
         page.wait_for_selector("#queueList .qitem")
-        page.select_option("#cfgReason", "random")
-        page.select_option("#cfgSpeed", "5")
+        page.select_option("#cfgReason", "ค้น")
+        page.select_option("#cfgSpeed", "3")
         page.wait_for_function("!document.querySelector('#btnStart').disabled", timeout=5000)
 
         print("\n── (1) ปุ่มเริ่ม: LOGIN CRIMES → รอเข้าสู่ระบบ → ตรวจพบแล้วเริ่มเอง ──")
@@ -338,8 +338,8 @@ def main():
         page.wait_for_function("document.querySelector('#uploadMsg').textContent.includes('เพิ่มแล้ว')",
                                timeout=10000)
         # กลับเข้าหน้านี้ใหม่ = ต้องเลือก ②③ ใหม่ทุกครั้ง (กติกา v3.1.0 ไม่ให้ข้ามขั้นตอน)
-        page.select_option("#cfgReason", "random")
-        page.select_option("#cfgSpeed", "5")
+        page.select_option("#cfgReason", "ค้น")
+        page.select_option("#cfgSpeed", "3")
         page.wait_for_function("!document.querySelector('#btnStart').disabled", timeout=5000)
         page.click("#btnStart")
         wait_state(lambda s: s["state"] == "awaiting_login", 60, "awaiting_login (2)")
