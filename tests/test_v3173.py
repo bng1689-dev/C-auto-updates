@@ -54,7 +54,7 @@ def test_static():
           and "html body,html body #screen-auth,html body .login-body{background:transparent!important" in th)
     check("ลูกบอลแสง: body::before/::after คงที่ใต้เนื้อหา (z-index:-1) · ไม่รับเมาส์ · เบลอในไล่สี (ไม่ใช้ filter ทั้งจอ)",
           "html body::before,html body::after{" in th and "position:fixed" in th and "z-index:-1" in th
-          and "pointer-events:none" in th and not re.search(r"[;{]\s*(-webkit-)?filter:blur\(120px\)", th)
+          and "pointer-events:none" in th and not re.search(r"[;{]\s*(-webkit-)?filter\s*:[^;}]*blur\(\s*120px", th)
           and th.count("radial-gradient(circle 560px") == 2)
     check("ลูกบอลแสงสีเขียวอมฟ้า + ม่วง/คราม",
           "rgba(45,212,191," in th and "rgba(16,185,129," in th
