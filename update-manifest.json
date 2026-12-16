@@ -1,7 +1,7 @@
 {
-  "version": "3.17.3",
-  "url": "https://raw.githubusercontent.com/bng1689-dev/C-auto-updates/main/CRIMES_AUTO_update_v3.17.3.zip",
-  "sha256": "702a6fc4be88faa8629695e413c65842c0d1766bd74c97971c9e51f461a4d2bc",
+  "version": "3.17.4",
+  "url": "https://raw.githubusercontent.com/bng1689-dev/C-auto-updates/main/CRIMES_AUTO_update_v3.17.4.zip",
+  "sha256": "980c918482630a8342a78cbdde843cae0655c8a2bebc470b9174e5b27563844c",
   "open": false,
-  "notes": "Chrome ไม่ถูกหน่วงความเร็วเมื่อถูกย่อหรือถูกหน้าต่างอื่นบัง (ทุกเครื่อง) · สวิตช์ใหม่ในหน้าตั้งค่า 'ย่อ Chrome ด้วยระหว่างค้น' ค่าเริ่มต้นปิด — เปิดแล้ว Chrome ย่อลงพร้อมโปรแกรมและค้นต่อในเบื้องหลัง · ค้นเสร็จหรือต้องให้ผู้ใช้ทำอะไร โปรแกรมกับ Chrome กลับมาแบ่งจอซ้าย-ขวาเอง"
+  "notes": "แก้: หลังค้นเสร็จหรือพักรอ แล้วโปรแกรมกับ Chrome กลับมาแบ่งจอซ้าย-ขวา เลื่อนลูกกลิ้งเมาส์ในหน้าต่างโปรแกรมได้ทันที ไม่ต้องคลิกก่อน (ปัญหาจากรุ่น 3.17.3)"
 }
