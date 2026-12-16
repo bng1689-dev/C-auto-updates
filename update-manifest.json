@@ -2,6 +2,6 @@
   "version": "3.17.4",
   "url": "https://raw.githubusercontent.com/bng1689-dev/C-auto-updates/main/CRIMES_AUTO_update_v3.17.4.zip",
   "sha256": "980c918482630a8342a78cbdde843cae0655c8a2bebc470b9174e5b27563844c",
-  "open": false,
+  "open": true,
   "notes": "แก้: หลังค้นเสร็จหรือพักรอ แล้วโปรแกรมกับ Chrome กลับมาแบ่งจอซ้าย-ขวา เลื่อนลูกกลิ้งเมาส์ในหน้าต่างโปรแกรมได้ทันที ไม่ต้องคลิกก่อน (ปัญหาจากรุ่น 3.17.3)"
 }
