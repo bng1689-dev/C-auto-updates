@@ -67,7 +67,7 @@ def test_static():
           "rgba(11,16,28,.64)" not in th and "blur(22px)" not in th)
     check("สีรอง = คราม #818CF8 (ตัวแปร · โลโก้ · กราฟ) · เขียว #2DD4BF = สีหลัก",
           "--acc2:#818cf8" in th and "--acc:#2dd4bf" in th and "stop-color:#818cf8" in th
-          and 'grad.addColorStop(1,"#818cf8")' in html and 'ctx.fillStyle="#818cf8"' in html
+          and 'grad.addColorStop(1,"#8b8cff")' in html and 'ctx.fillStyle="#818cf8"' in html
           and '"#8b5cf6"' not in html[html.index("</head>"):])
     check("ป้ายเทาหม่น #94a3b8 · ตัวเลข KPI ขาว #f8fafc",
           "--mut:#94a3b8" in th and "-webkit-text-fill-color:#f8fafc!important" in th)
@@ -85,6 +85,21 @@ def _rgba(s):
         return None
     parts = [float(x) for x in m.group(1).replace("/", ",").split(",") if x.strip()]
     return parts + [1.0] * (4 - len(parts))
+
+
+def test_rim():
+    print("ขอบกระจกสะท้อนแสง · ไอคอน/กราฟสด · ตัวอักษรเงา")
+    html, th = theme_css()
+    check("ขอบสะท้อนแสง: ::before ไล่ขาวสว่างมุมบนซ้าย→ล่างขวา แสดงเฉพาะขอบ (mask) ไม่รับเมาส์",
+          "html body .card::before,html body .tile::before,html body .team-card::before{" in th
+          and "rgba(255,255,255,.75)" in th and "mask-composite:xor" in th and "pointer-events:none;z-index:2" in th)
+    check("ไอคอนช่องสถิติสีสด + เรืองแสงทุกสี", all(f"html body .tile-ic.{c}{{" in th for c in ("blue","green","amber","red","gray"))
+          and "text-shadow:0 0 10px currentColor" in th)
+    check("กราฟสีสดขึ้น: เส้นหนา 3 · เงาเรือง 18 · โดนัทสีสด",
+          'ctx.lineWidth = 3;' in html and 'ctx.shadowBlur = 18;' in html and 'color:"#00f5a0"' in html and 'color:"#ff3b5c"' in html)
+    check("ตัวเลข/หัวข้อขาวเงาสว่าง", "linear-gradient(180deg,#ffffff 35%,#d6e4ff)" in th and "text-shadow:0 0 14px rgba(255,255,255,.30)" in th)
+    check("ลดความโปร่งใส → ไม่มีขอบสะท้อนแสง",
+          "html body .card::before,html body .tile::before,html body .team-card::before{display:none}" in th)
 
 
 def test_browser():
@@ -126,8 +141,8 @@ def test_browser():
         check("การ์ด KPI: พื้นขาวใส 3–8% (ไม่ทึบ)", alphas and all(0.02 <= x <= 0.08 for x in alphas), r["bgImg"])
         check("การ์ด KPI: backdrop blur 12px", "blur(12px)" in (r["bf"] or ""), r["bf"])
         bc = _rgba(r["bc"])
-        check("การ์ด KPI: ขอบ 1px rgba(255,255,255,0.1)", r["bw"] == "1px" and bc and bc[:3] == [255, 255, 255]
-              and abs(bc[3] - 0.1) < 0.011, f'{r["bw"]} {r["bc"]}')
+        check("การ์ด KPI: ขอบกระจกบาง 1px สีขาวโปร่ง (0.10–0.16)", r["bw"] == "1px" and bc and bc[:3] == [255, 255, 255]
+              and 0.09 <= bc[3] <= 0.161, f'{r["bw"]} {r["bc"]}')
         check("การ์ด KPI: มุม 16px + เงาใน (inset)", r["rad"] == "16px" and "inset" in r["sh"], f'{r["rad"]} {r["sh"]}')
         check("พื้นหน้า = rgb(8, 12, 20) · body โปร่ง", r["html"] == "rgb(8, 12, 20)"
               and (_rgba(r["body"]) or [0, 0, 0, 1])[3] == 0, f'{r["html"]} {r["body"]}')
@@ -155,6 +170,7 @@ def test_browser():
 
 def main():
     test_static()
+    test_rim()
     test_browser()
     print(f"\nผล: ผ่าน {PASS} · ตก {FAIL}")
     return 1 if FAIL else 0

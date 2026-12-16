@@ -191,8 +191,8 @@ def test_frontend():
           "--grad:linear-gradient(135deg,#2dd4bf," in th and "#lgAuth stop:nth-child(1)" in th
           and "accent-color:#2dd4bf" in th and ".link{color:#2dd4bf}" in th
           and 'ctx.fillStyle="#ff2d95"' not in html)
-    check("กราฟ drawBars ใช้โทน #2dd4bf → #34d399 → สีรอง (v3.17.3: คราม #818cf8)",
-          'grad.addColorStop(0,"#2dd4bf"); grad.addColorStop(.55,"#34d399"); grad.addColorStop(1,"#818cf8");' in html)
+    check("กราฟ drawBars ไล่สีเขียวอมฟ้า → เขียว → คราม (v3.17.3: สดขึ้น)",
+          'grad.addColorStop(0,"#14f1d9"); grad.addColorStop(.55,"#22ee9a"); grad.addColorStop(1,"#8b8cff");' in html)
 
 
 def test_unfinished():
