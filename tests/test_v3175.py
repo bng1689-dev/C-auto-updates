@@ -17,8 +17,8 @@ HITS = {"n": 0}
 
 BROKEN = """<html><body><div class="cdk-overlay-pane"><div>Loading chunk 7 failed.
 (error: https://bdasearch.crimespolice.com/bdasearch/7-es2015.x.js)</div>
-<button onclick="window.clicked=1;this.parentElement.remove()">ยืนยัน</button></div>
-<div><button>ยืนยัน</button></div></body></html>"""
+<button onclick="sessionStorage.ok='popup';this.parentElement.remove()">ยืนยัน</button></div>
+<div><button onclick="sessionStorage.ok='wrong'">ยืนยัน</button></div></body></html>"""
 OK = "<html><body><h1>CRIMES Search</h1><input id=user></body></html>"
 
 
@@ -71,6 +71,8 @@ def main():
         check("เจอ 'Loading chunk failed' แล้วคืน True", got is True)
         check("โหลดหน้าใหม่แล้วได้หน้าปกติ", page.locator("#user").count() == 1 and HITS["n"] == 2,
               f"hits={HITS['n']}")
+        check("กด 'ยืนยัน' ในกล่องข้อผิดพลาด (ไม่ใช่ปุ่มอื่นบนหน้า)", page.evaluate("sessionStorage.ok") == "popup",
+              str(page.evaluate("sessionStorage.ok")))
         check("แจ้งในบันทึก", any("Loading chunk failed" in m for m in logs), str(logs))
         check("หน้าปกติไม่ถูกโหลดซ้ำ", engine.recover_chunk_error(page) is False and HITS["n"] == 2)
         b.close()
