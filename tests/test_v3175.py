@@ -34,6 +34,10 @@ def check(name, cond, detail=""):
 
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path != "/":          # favicon ฯลฯ ไม่นับเป็นการโหลดหน้า
+            self.send_response(404)
+            self.end_headers()
+            return
         HITS["n"] += 1
         body = (BROKEN if HITS["n"] == 1 else OK).encode()
         self.send_response(200)
