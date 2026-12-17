@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""v3.17.5 — เว็บ CRIMES เด้ง 'Loading chunk N failed': ระบบกด 'ยืนยัน' · ล้างแคช · โหลดหน้าใหม่เอง
+
+หน้าจำลองบน Chromium จริง: ครั้งแรกเด้งกล่องข้อผิดพลาด ครั้งที่สองขึ้นหน้าเข้าสู่ระบบปกติ
+"""
+import http.server
+import threading
+
+from _app import CHROME  # noqa: F401,E402
+
+import engine  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+PASS = FAIL = 0
+PORT = 8825
+HITS = {"n": 0}
+
+BROKEN = """<html><body><div class="cdk-overlay-pane"><div>Loading chunk 7 failed.
+(error: https://bdasearch.crimespolice.com/bdasearch/7-es2015.x.js)</div>
+<button onclick="window.clicked=1;this.parentElement.remove()">ยืนยัน</button></div>
+<div><button>ยืนยัน</button></div></body></html>"""
+OK = "<html><body><h1>CRIMES Search</h1><input id=user></body></html>"
+
+
+def check(name, cond, detail=""):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+        print(f"  ✓ {name}")
+    else:
+        FAIL += 1
+        print(f"  ✗ {name} {detail}")
+
+
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        HITS["n"] += 1
+        body = (BROKEN if HITS["n"] == 1 else OK).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+def main():
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    logs = []
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch()
+        page = b.new_page()
+        page.goto(f"http://127.0.0.1:{PORT}/")
+        got = engine.dismiss_announcement(page, note=logs.append)
+        check("เจอ 'Loading chunk failed' แล้วคืน True", got is True)
+        check("โหลดหน้าใหม่แล้วได้หน้าปกติ", page.locator("#user").count() == 1 and HITS["n"] == 2,
+              f"hits={HITS['n']}")
+        check("แจ้งในบันทึก", any("Loading chunk failed" in m for m in logs), str(logs))
+        check("หน้าปกติไม่ถูกโหลดซ้ำ", engine.recover_chunk_error(page) is False and HITS["n"] == 2)
+        b.close()
+    srv.shutdown()
+    print(f"\nผล: ผ่าน {PASS} · ตก {FAIL}")
+    return 1 if FAIL else 0
+
+
+raise SystemExit(main())

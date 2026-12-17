@@ -1,7 +1,7 @@
 {
-  "version": "3.17.4",
-  "url": "https://raw.githubusercontent.com/bng1689-dev/C-auto-updates/main/CRIMES_AUTO_update_v3.17.4.zip",
-  "sha256": "980c918482630a8342a78cbdde843cae0655c8a2bebc470b9174e5b27563844c",
-  "open": true,
-  "notes": "แก้: หลังค้นเสร็จหรือพักรอ แล้วโปรแกรมกับ Chrome กลับมาแบ่งจอซ้าย-ขวา เลื่อนลูกกลิ้งเมาส์ในหน้าต่างโปรแกรมได้ทันที ไม่ต้องคลิกก่อน (ปัญหาจากรุ่น 3.17.3)"
+  "version": "3.17.5",
+  "url": "https://raw.githubusercontent.com/bng1689-dev/C-auto-updates/main/CRIMES_AUTO_update_v3.17.5.zip",
+  "sha256": "19483b5c8be0c08b15bc0c39fd6427eeb53a7580a6c15c5f48c54e9e34e34940",
+  "open": false,
+  "notes": "แก้: เว็บ CRIMES เด้ง 'Loading chunk failed' (ไฟล์ของเว็บโหลดไม่ขึ้น) แล้วค้างที่หน้าเข้าสู่ระบบ — โปรแกรมกด 'ยืนยัน' ล้างแคชของ Chrome แล้วโหลดหน้าใหม่ให้เอง"
 }
