@@ -147,7 +147,12 @@ def test_throttle():
         worker.time = real
     src = (APP / "backend" / "worker.py").read_text(encoding="utf-8")
     i, j = src.index("if not self._throttle_batch():"), src.index("cases = engine.search_one_id(")
-    check("ตรวจโควตาก่อนค้นทุกเลข (รวมรอบลองใหม่)", 0 < j - i < 200)
+    # v3.17.5: ระหว่างนับโควตากับการค้นมีการตรวจรอบ 50 นาที (พักรอบ/เข้าสู่ระบบใหม่ ไม่ได้ค้น) —
+    # ยังต้องเป็นจุดค้นจุดเดียวหลังนับโควตา และอยู่ในฟังก์ชันเดียวกัน ไม่มีทางค้นข้ามการนับ
+    gap = src[i:j]
+    check("ตรวจโควตาก่อนค้นทุกเลข (รวมรอบลองใหม่)",
+          0 < j - i < 1200 and "search_one_id" not in gap and "\n    def " not in gap
+          and src.count("engine.search_one_id(") == 1, f"gap={j - i}")
 
 
 def test_frontend():
