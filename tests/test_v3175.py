@@ -53,7 +53,17 @@ def main():
         b = p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch()
         page = b.new_page()
         page.goto(f"http://127.0.0.1:{PORT}/")
+        sent = []
+        real_cdp = page.context.new_cdp_session
+
+        def spy_cdp(pg):
+            s = real_cdp(pg)
+            real_send = s.send
+            s.send = lambda m, params=None: (sent.append(m), real_send(m, params))[1]
+            return s
+        page.context.new_cdp_session = spy_cdp
         got = engine.dismiss_announcement(page, note=logs.append)
+        check("ล้างแคชผ่าน CDP (Network.clearBrowserCache)", "Network.clearBrowserCache" in sent, str(sent))
         check("เจอ 'Loading chunk failed' แล้วคืน True", got is True)
         check("โหลดหน้าใหม่แล้วได้หน้าปกติ", page.locator("#user").count() == 1 and HITS["n"] == 2,
               f"hits={HITS['n']}")
