@@ -70,6 +70,7 @@ def fake(clock, stop=False):
     o = types.SimpleNamespace(BATCH_LIMIT=W.BATCH_LIMIT, BATCH_WINDOW=W.BATCH_WINDOW, BATCH_REST=W.BATCH_REST,
                               _search_times=[], message="", logs=[], sleeps=[], attempts=[])
     o._log = lambda m: o.logs.append(m)
+    o._batch_limit = lambda: o.BATCH_LIMIT     # v3.17.6: โควตาที่ใช้จริง (โหมดผ่อนความเร็วทดสอบแยกใน test_v3176)
 
     def sleep(sec):
         o.sleeps.append(sec)
