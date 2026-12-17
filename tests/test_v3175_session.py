@@ -227,12 +227,46 @@ def test_session_stop():
     check("หยุดแล้วไม่เปิด Chrome ใหม่ · คืน False", out.get("ok") is False and m._ctx is None)
 
 
+def test_quota_after_login():
+    print("โควตา 70 รายชื่อ/9 นาที หลังรอ LOGIN นานเกิน 9 นาที (นาฬิกาจำลอง)")
+    m = worker.RunManager()
+    quiet(m)
+    m.state = "running"
+    clk = [10_000.0]
+    rests = []
+
+    def fake_sleep(sec):
+        rests.append(sec)
+        clk[0] += sec
+        return True
+    m._sleep_interruptible = fake_sleep
+    orig_time, orig_uni = worker.time.time, worker.random.uniform
+    worker.time.time = lambda: clk[0]
+    worker.random.uniform = lambda a, b: a
+    try:
+        for _ in range(69):                       # ค้นไป 69 เลขแล้ว
+            m._throttle_batch()
+        check("เลขที่ 70 ผ่านโควตา (จดเวลาไว้ก่อนพักรอบ 50 นาที)", m._throttle_batch() and not rests)
+        clk[0] += 10 * 60                         # ปิด Chrome · รอกด LOGIN · เข้าสู่ระบบ นาน 10 นาที
+        m._refresh_pending_search()               # _search_row เรียกหลัง _session_break สำเร็จ
+        check("เวลาของเลขที่ค้างถูกย้ายมาเป็นตอนค้นจริง", m._search_times[-1] == clk[0])
+        n = 0
+        while not rests and n < 80:               # ค้นต่อเรื่อย ๆ ที่เวลาเดียวกัน จนต้องพัก
+            m._throttle_batch()
+            n += 1
+        check("หลังเข้าสู่ระบบใหม่ ค้นเพิ่มได้ไม่เกิน 69 เลขก่อนต้องพัก (รวมเลขที่ค้างเป็น 70)",
+              n == 70 and len(rests) == 1, f"n={n} rests={rests}")
+    finally:
+        worker.time.time, worker.random.uniform = orig_time, orig_uni
+
+
 def main():
     test_detect()
     test_server_rest()
     test_brace_filename()
     test_session_break()
     test_session_stop()
+    test_quota_after_login()
     print(f"\nผล: ผ่าน {PASS} · ตก {FAIL}")
     return 1 if FAIL else 0
 

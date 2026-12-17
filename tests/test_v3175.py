@@ -15,10 +15,12 @@ PASS = FAIL = 0
 PORT = 8825
 HITS = {"n": 0}
 
-BROKEN = """<html><body><div class="cdk-overlay-pane"><div>Loading chunk 7 failed.
+# ปุ่ม 'ยืนยัน' ล่อวางไว้ 'ก่อน' กล่องข้อผิดพลาด (ปู่ของปุ่มล่อคือ body ซึ่งมีข้อความ chunk error อยู่ด้วย — รีวิว PR #53)
+BROKEN = """<html><body><div><button onclick="sessionStorage.ok='wrong'">ยืนยัน</button></div>
+<div class="err-box"><div>Loading chunk 7 failed.
 (error: https://bdasearch.crimespolice.com/bdasearch/7-es2015.x.js)</div>
-<button onclick="sessionStorage.ok='popup';this.parentElement.remove()">ยืนยัน</button></div>
-<div><button onclick="sessionStorage.ok='wrong'">ยืนยัน</button></div></body></html>"""
+<button onclick="sessionStorage.ok='popup';this.parentElement.remove()">ยืนยัน</button></div></body></html>"""
+TWICE = {"n": 0}      # /twice: กล่องเด้งซ้ำหลังโหลดใหม่ครั้งแรก → ต้องโหลดใหม่ 2 ครั้งในชุดเดียว
 OK = "<html><body><h1>CRIMES Search</h1><input id=user></body></html>"
 # v3.17.5: เว็บหลังเข้าสู่ระบบ — 'ออกจากระบบ' ซ่อนในเมนูผู้ใช้บนแถบหัวเว็บ (มีไอคอนข้างคำ) · ในหน้ามีการ์ด profile ล่อไว้
 PAGES = {
@@ -45,6 +47,11 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in PAGES:        # หน้าจำลองสำหรับทดสอบการออกจากระบบ (v3.17.5)
             body = PAGES[self.path].encode()
+        elif self.path == "/twice":
+            TWICE["n"] += 1
+            body = (BROKEN if TWICE["n"] <= 2 else OK).encode()
+        elif self.path == "/stuck":
+            body = BROKEN.encode()
         elif self.path != "/":        # favicon ฯลฯ ไม่นับเป็นการโหลดหน้า
             self.send_response(404)
             self.end_headers()
@@ -87,6 +94,19 @@ def main():
               str(page.evaluate("sessionStorage.ok")))
         check("แจ้งในบันทึก", any("Loading chunk failed" in m for m in logs), str(logs))
         check("หน้าปกติไม่ถูกโหลดซ้ำ", engine.recover_chunk_error(page) is False and HITS["n"] == 2)
+        # กล่องเด้งซ้ำหลังโหลดใหม่ครั้งแรก: ชุดเดียวต้องโหลดใหม่ได้ครบ 2 ครั้ง (เว้น 45 วิ ตรวจนอกวงลองซ้ำ)
+        engine._CHUNK_LAST[0] = 0.0
+        page.goto(f"http://127.0.0.1:{PORT}/twice")
+        got2 = engine.recover_chunk_error(page, note=logs.append)
+        check("ต้องโหลดใหม่ 2 ครั้ง: ลองครบทั้งสองครั้งแล้วได้หน้าปกติ",
+              got2 is True and TWICE["n"] == 3 and page.locator("#user").count() == 1, f"loads={TWICE['n']}")
+        # ช่วงเว้น 45 วิ: เจอกล่องแต่ห้ามกดปิดทิ้ง และไม่โหลดหน้าใหม่
+        page.goto(f"http://127.0.0.1:{PORT}/stuck")
+        page.evaluate("sessionStorage.removeItem('ok')")
+        got3 = engine.recover_chunk_error(page, note=logs.append)
+        check("ช่วงเว้น 45 วิ: ไม่กดปิดกล่อง · คืน False",
+              got3 is False and page.evaluate("sessionStorage.ok") is None
+              and page.get_by_text("Loading chunk 7 failed").count() == 1)
         # v3.17.5: ออกจากระบบผ่านเมนูผู้ใช้ — ต้องไม่กดการ์ดข้อมูลบุคคล
         page.goto(f"http://127.0.0.1:{PORT}/app")
         out = engine.logout_crimes(page, note=logs.append)
