@@ -1,7 +1,7 @@
 {
   "version": "3.17.5",
   "url": "https://raw.githubusercontent.com/bng1689-dev/C-auto-updates/main/CRIMES_AUTO_update_v3.17.5.zip",
-  "sha256": "3fff3f5065f52f3ae991054688c55237ef249f71e9201edb9bc7e005c9b01326",
+  "sha256": "deeaa01db78a4d796cc7bd51a0c4249479c663ef154b14e6aca28d518dbb4928",
   "open": true,
   "notes": "แก้: เว็บ CRIMES เด้ง 'Loading chunk failed' แล้วค้าง — โปรแกรมกด 'ยืนยัน' ล้างแคชของ Chrome แล้วโหลดหน้าใหม่ให้เอง · ใหม่: เว็บตอบหน้า 503 (The requested URL was rejected / F5) — บันทึกผลแล้วพักรอ 5 → 10 → 15 นาที แล้วค้นแถวเดิมต่อเอง ไม่เขียน ERROR (กด 'ลองต่อทันที' ได้) · ใหม่: เข้าสู่ระบบครบ 50 นาที — บันทึกผล → ออกจากระบบ → ปิด Chrome → กด '▶ LOGIN CRIMES อีกครั้ง' → เข้าสู่ระบบ → ค้นต่อจากแถวที่ค้างเอง วนจนครบไฟล์ ผลที่ค้นแล้วไม่สูญหาย"
 }
