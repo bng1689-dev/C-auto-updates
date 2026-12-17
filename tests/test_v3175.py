@@ -5,6 +5,7 @@
 """
 import http.server
 import threading
+import time
 
 from _app import CHROME  # noqa: F401,E402
 
@@ -20,7 +21,8 @@ BROKEN = """<html><body><div><button onclick="sessionStorage.ok='wrong'">ยื�
 <div class="err-box"><div>Loading chunk 7 failed.
 (error: https://bdasearch.crimespolice.com/bdasearch/7-es2015.x.js)</div>
 <button onclick="sessionStorage.ok='popup';this.parentElement.remove()">ยืนยัน</button></div></body></html>"""
-TWICE = {"n": 0}      # /twice: กล่องเด้งซ้ำหลังโหลดใหม่ครั้งแรก → ต้องโหลดใหม่ 2 ครั้งในชุดเดียว
+TWICE = {"n": 0}
+AGAIN = {"n": 0}      # /again: กล่องเด้งซ้ำขณะยังอยู่ในช่วงเว้น 45 วิ → ต้องรอครบแล้วแก้ ไม่ค้นทับกล่อง      # /twice: กล่องเด้งซ้ำหลังโหลดใหม่ครั้งแรก → ต้องโหลดใหม่ 2 ครั้งในชุดเดียว
 OK = "<html><body><h1>CRIMES Search</h1><input id=user></body></html>"
 # v3.17.5: เว็บหลังเข้าสู่ระบบ — 'ออกจากระบบ' ซ่อนในเมนูผู้ใช้บนแถบหัวเว็บ (มีไอคอนข้างคำ) · ในหน้ามีการ์ด profile ล่อไว้
 PAGES = {
@@ -50,6 +52,9 @@ class H(http.server.BaseHTTPRequestHandler):
         elif self.path == "/twice":
             TWICE["n"] += 1
             body = (BROKEN if TWICE["n"] <= 2 else OK).encode()
+        elif self.path == "/again":
+            AGAIN["n"] += 1
+            body = (BROKEN if AGAIN["n"] == 1 else OK).encode()
         elif self.path == "/stuck":
             body = BROKEN.encode()
         elif self.path != "/":        # favicon ฯลฯ ไม่นับเป็นการโหลดหน้า
@@ -107,6 +112,21 @@ def main():
         check("ช่วงเว้น 45 วิ: ไม่กดปิดกล่อง · คืน False",
               got3 is False and page.evaluate("sessionStorage.ok") is None
               and page.get_by_text("Loading chunk 7 failed").count() == 1)
+        # กล่องเด้งซ้ำในช่วงเว้น (เหลือ ~3 วิ): settle_chunk_error ต้องรอจนครบแล้วแก้ ก่อนให้ค้นต่อ
+        engine._CHUNK_LAST[0] = time.time() - 42
+        page.goto(f"http://127.0.0.1:{PORT}/again")
+        page.evaluate("sessionStorage.removeItem('ok')")
+        t0 = time.time()
+        ready = engine.settle_chunk_error(page, note=logs.append)
+        took = time.time() - t0
+        check("กล่องเด้งซ้ำช่วงเว้น 45 วิ: รอครบแล้วแก้ หน้าพร้อมก่อนค้น",
+              ready is True and took >= 2.5 and AGAIN["n"] == 2 and page.locator("#user").count() == 1
+              and not engine.chunk_popup_open(page), f"ready={ready} took={took:.1f}s loads={AGAIN['n']}")
+        check("กล่องเด้งซ้ำ: กด 'ยืนยัน' ในกล่องที่ถูกต้อง", page.evaluate("sessionStorage.ok") == "popup")
+        engine._CHUNK_LAST[0] = time.time()
+        page.goto(f"http://127.0.0.1:{PORT}/stuck")
+        check("กล่องค้างเกินเวลารอ → คืน False (ผู้เรียกไม่ค้นทับกล่อง)",
+              engine.settle_chunk_error(page, max_wait=1) is False)
         # v3.17.5: ออกจากระบบผ่านเมนูผู้ใช้ — ต้องไม่กดการ์ดข้อมูลบุคคล
         page.goto(f"http://127.0.0.1:{PORT}/app")
         out = engine.logout_crimes(page, note=logs.append)

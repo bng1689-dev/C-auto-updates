@@ -260,6 +260,117 @@ def test_quota_after_login():
         worker.time.time, worker.random.uniform = orig_time, orig_uni
 
 
+class SearchPage:
+    url = "https://bdasearch.crimespolice.com/bdasearch/#/search"
+
+    def is_closed(self):
+        return False
+
+
+def test_503_after_recovery():
+    print("กู้กล่อง chunk แล้วหน้ากลายเป็น 503 → พักรอ (ไม่เขียน ERROR)")
+    calls = {"n": 0}
+
+    def server_page(page):
+        calls["n"] += 1
+        return calls["n"] >= 3                    # 2 ครั้งแรกปกติ · หลังกู้/โหลดหน้าใหม่กลายเป็น 503
+    names = ("open_search_page", "sleep_range", "dismiss_announcement", "settle_chunk_error", "is_new_ui",
+             "_find_id_input_selector", "enter_classic_mode", "is_login_page", "capture_diagnostics",
+             "is_server_error_page")
+    orig = {n: getattr(engine, n) for n in names}
+    engine.open_search_page = engine.sleep_range = lambda *a, **k: None
+    engine.dismiss_announcement = lambda *a, **k: True
+    engine.settle_chunk_error = lambda *a, **k: True
+    engine.is_new_ui = engine.is_login_page = lambda *a, **k: False
+    engine._find_id_input_selector = engine.capture_diagnostics = lambda *a, **k: None
+    engine.enter_classic_mode = lambda *a, **k: {}
+    engine.is_server_error_page = server_page
+    try:
+        err = ""
+        try:
+            engine.search_one_id(SearchPage(), "1101700203451")
+        except RuntimeError as e:
+            err = str(e)
+        check("ไม่พบช่องเลขบัตรเพราะหน้า 503 → ข้อความ 503 (ไม่ใช่ 'หน้าไม่พร้อม')",
+              engine.SERVER_BUSY_TEXT in err and "ยังไม่พร้อม" not in err, err[:100])
+        check("จัดเป็น 'server' → worker พักรอแล้วค้นแถวเดิม", engine.classify_error(err) == "server")
+    finally:
+        for n, f in orig.items():
+            setattr(engine, n, f)
+
+
+def test_save_failed_messages():
+    print("บันทึกไฟล์ไม่สำเร็จ: ข้อความพักต้องไม่บอกว่าบันทึกแล้ว · ลองบันทึกซ้ำระหว่างพัก")
+    m = worker.RunManager()
+    quiet(m)
+    m.state = "running"
+    m.current_file, m.row = "งาน.xlsx", 88
+    m._ctx, m._page = FakeCtx(), TextPage("")
+    m._session_start = time.time() - m.SESSION_LIMIT - 1
+    m.SAVE_RETRY = 0.3
+    saves = []
+    ok_after = {"n": 3}                                    # 2 ครั้งแรกล้ม (ก่อนพัก) · ครั้งที่ 3 (ระหว่างพัก) สำเร็จ
+    m._save_checked = lambda wb, xlsx, n=0: saves.append(1) or len(saves) >= ok_after["n"]
+    m._wb, m._xlsx = object(), Path("งาน.xlsx")
+    orig_logout = engine.logout_crimes
+    engine.logout_crimes = lambda page, note=None: True
+    out, seen = {}, {}
+    t = threading.Thread(target=lambda: out.setdefault("ok", m._session_break(
+        None, None, {"found_since_save": 1, "since_save": 1})))
+    try:
+        t.start()
+        wait_for(lambda: m.pause_reason == "session")
+        seen["msg"] = m.message
+        check("ก่อนพักลองบันทึกซ้ำ 1 ครั้ง (รวม 2)", len(saves) >= 2, str(len(saves)))
+        check("ข้อความพักบอกว่าบันทึกไม่สำเร็จ ไม่อ้างว่าบันทึกแล้ว",
+              "บันทึกไฟล์ไม่สำเร็จ" in seen["msg"] and "ถูกบันทึกแล้ว" not in seen["msg"], seen["msg"][:120])
+        check("ระหว่างพักลองบันทึกซ้ำจนสำเร็จ แล้วข้อความเปลี่ยนเป็นบันทึกแล้ว",
+              wait_for(lambda: "ถูกบันทึกแล้ว" in m.message and "ไม่สำเร็จ" not in m.message), m.message[:120])
+        m.stop()
+        t.join(5)
+        m2 = worker.RunManager()
+        quiet(m2)
+        m2.state = "running"
+        m2.current_file, m2.row = "งาน.xlsx", 9
+        m2.SERVER_REST_MIN = (0.005,)
+        labels = []
+        m2._sleep_interruptible = lambda sec, wake=None: labels.append(m2._rest_label) or True
+        m2._server_rest(saved=False)
+        check("พัก 503 หลังบันทึกไม่สำเร็จ: ไม่อ้างว่า 'บันทึกไว้ ไม่สูญหาย'",
+              labels and "ไม่สูญหาย" not in labels[0] and "บันทึกไฟล์ไม่สำเร็จ" in labels[0], str(labels)[:120])
+    finally:
+        engine.logout_crimes = orig_logout
+
+
+def test_relogin_clock():
+    print("หลุด login: เริ่มนับ 50 นาทีตอนเข้าสู่ระบบใหม่ ไม่ใช่ตอนกด 'ค้นต่อ'")
+    m = worker.RunManager()
+    quiet(m)
+    m.state = "running"
+    m.current_file, m.row = "งาน.xlsx", 5
+    m._page = TextPage("")
+    st = {"login": True}
+    orig = engine.is_login_page
+    engine.is_login_page = lambda page: st["login"]
+    out = {}
+    t = threading.Thread(target=lambda: out.setdefault("ok", m._pause_wait("auth")))
+    try:
+        t.start()
+        wait_for(lambda: m.pause_reason == "auth")
+        time.sleep(0.5)                                     # ยังอยู่หน้าเข้าสู่ระบบ
+        st["login"] = False                                 # ผู้ใช้เข้าสู่ระบบใหม่ใน Chrome
+        check("ตรวจพบการเข้าสู่ระบบใหม่ระหว่างพัก", wait_for(lambda: m._relogin_seen > 0, 4.0))
+        seen_at = m._relogin_seen
+        time.sleep(1.0)                                     # ปล่อยพักไว้ต่ออีกพักหนึ่งก่อนกด 'ค้นต่อ'
+        m.resume()
+        t.join(5)
+        check("กด 'ค้นต่อ' แล้วกลับมาทำงาน", out.get("ok") is True)
+        check("เวลาเริ่มรอบ = ตอนเข้าสู่ระบบใหม่ (ก่อนกด 'ค้นต่อ')",
+              seen_at and time.time() - seen_at >= 0.9, f"{time.time() - seen_at:.2f}s")
+    finally:
+        engine.is_login_page = orig
+
+
 def main():
     test_detect()
     test_server_rest()
@@ -267,6 +378,9 @@ def main():
     test_session_break()
     test_session_stop()
     test_quota_after_login()
+    test_503_after_recovery()
+    test_save_failed_messages()
+    test_relogin_clock()
     print(f"\nผล: ผ่าน {PASS} · ตก {FAIL}")
     return 1 if FAIL else 0
 
