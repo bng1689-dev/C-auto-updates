@@ -26,14 +26,12 @@ import os
 import re
 import secrets
 import shutil
-import struct
 import subprocess
 import sys
 import tarfile
 import time
 import urllib.request
 import zipfile
-import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -348,76 +346,11 @@ def stage_browsers(dist, wheels, skip=False):
     return browsers, rev
 
 
-# ──────────────── ไอคอน (PNG ใน ICO — ไม่ต้องใช้ไลบรารีภาพ) ────────────────
-def _png(width, height, rows):
-    def chunk(tag, data):
-        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-    raw = b"".join(b"\x00" + bytes(r) for r in rows)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
-
-
-def _render_icon(size, ss=3):
-    """โล่ไล่สี (ฟ้า→ม่วง→ชมพู ตามแบรนด์ในหน้าจอ) + วงแหวนลายนิ้วมือสีขาว · เรนเดอร์ใหญ่แล้วย่อ (ลบรอยหยัก)"""
-    big = size * ss
-    pal = [(0, 229, 255), (138, 43, 226), (255, 45, 149)]
-
-    def grad(t):
-        t = min(max(t, 0.0), 1.0) * 2
-        i = 0 if t < 1 else 1
-        f = t - i
-        a, b = pal[i], pal[i + 1]
-        return tuple(int(a[k] + (b[k] - a[k]) * f) for k in range(3))
-
-    def inside_shield(x, y):      # x,y ใน [0,1]
-        if y < 0.12 or y > 0.96:
-            return False
-        w = 0.40 if y < 0.55 else 0.40 * (1 - ((y - 0.55) / 0.41) ** 1.6)
-        return abs(x - 0.5) <= w and (y > 0.16 or abs(x - 0.5) <= 0.40 - (0.16 - y) * 2)
-
-    def ring(x, y, r_in, r_out, cx=0.5, cy=0.5):
-        d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
-        return r_in <= d <= r_out and not (x > cx and abs(y - cy) < 0.055)   # เว้นช่องด้านขวา = ลายนิ้วมือ
-
-    acc = [[[0, 0, 0, 0] for _ in range(size)] for _ in range(size)]
-    for py in range(big):
-        y = (py + 0.5) / big
-        for px in range(big):
-            x = (px + 0.5) / big
-            if not inside_shield(x, y):
-                continue
-            col = grad((y - 0.12) / 0.84)
-            a = 255
-            edge = 0.40 - abs(x - 0.5)
-            if edge < 0.03 or y > 0.90:
-                col = tuple(int(c * 0.75) for c in col)
-            if ring(x, y, 0.27, 0.32) or ring(x, y, 0.17, 0.215) or ((x - 0.5) ** 2 + (y - 0.5) ** 2) ** 0.5 < 0.09:
-                col = (255, 255, 255)
-            cell = acc[py // ss][px // ss]
-            cell[0] += col[0]; cell[1] += col[1]; cell[2] += col[2]; cell[3] += a
-    rows = []
-    n = ss * ss
-    for row in acc:
-        out = bytearray()
-        for r, g, b, a in row:
-            if a == 0:
-                out += b"\x00\x00\x00\x00"
-            else:
-                cov = a // 255
-                out += bytes((r // cov, g // cov, b // cov, a // n))
-        rows.append(out)
-    return _png(size, size, rows)
-
-
-def write_icon(path, sizes=(256, 48, 32, 16)):
-    images = [(s, _render_icon(s)) for s in sizes]
-    header = struct.pack("<HHH", 0, 1, len(images))
-    offset = 6 + 16 * len(images)
-    entries, blobs = b"", b""
-    for s, png in images:
-        entries += struct.pack("<BBBBHHII", s % 256, s % 256, 0, 0, 1, 32, len(png), offset + len(blobs))
-        blobs += png
-    Path(path).write_bytes(header + entries + blobs)
+# ──────────────── ไอคอน ────────────────
+def write_icon(path):
+    """v3.17.5: ไอคอนโปรแกรมเป็นภาพแบรนด์ AUTO SYSTEM (tools/installer/icon.ico — 256/48/32/16 px แบบ PNG ใน ICO)
+    ใช้ไฟล์เดียวกับ app/icon.ico ในชุดอัปเดต · เดิมวาดโล่ด้วยโค้ด"""
+    shutil.copyfile(TPL / "icon.ico", path)
 
 
 # ──────────────── ไฟล์ประกอบ + ตรวจท้ายสุด ────────────────

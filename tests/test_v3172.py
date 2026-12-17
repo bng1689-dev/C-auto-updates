@@ -147,7 +147,12 @@ def test_throttle():
         worker.time = real
     src = (APP / "backend" / "worker.py").read_text(encoding="utf-8")
     i, j = src.index("if not self._throttle_batch():"), src.index("cases = engine.search_one_id(")
-    check("ตรวจโควตาก่อนค้นทุกเลข (รวมรอบลองใหม่)", 0 < j - i < 200)
+    # v3.17.5: ระหว่างนับโควตากับการค้นมีการตรวจรอบ 50 นาที (พักรอบ/เข้าสู่ระบบใหม่ ไม่ได้ค้น) —
+    # ยังต้องเป็นจุดค้นจุดเดียวหลังนับโควตา และอยู่ในฟังก์ชันเดียวกัน ไม่มีทางค้นข้ามการนับ
+    gap = src[i:j]
+    check("ตรวจโควตาก่อนค้นทุกเลข (รวมรอบลองใหม่)",
+          0 < j - i < 1200 and "search_one_id" not in gap and "\n    def " not in gap
+          and src.count("engine.search_one_id(") == 1, f"gap={j - i}")
 
 
 def test_frontend():
@@ -172,10 +177,10 @@ def test_frontend():
     th = th[:th.index("</style>")]
     check("ธีม Aether: ต่อท้ายก่อน </head> · พื้น #05080f + Aurora · กระจก blur 22px · ปุ่ม/ช่องกรอก/KPI/เมนู",
           html.index('<style id="theme-aether-glass">') < html.index("</head>")
-          and "#05080f" in th and "rgba(16,185,129" in th and "rgba(139,92,246" in th and "background-attachment:fixed" in th
-          and "rgba(11,16,28,.64)" in th and "blur(22px) saturate(145%)" in th and "rgba(45,212,191,.32)" in th
-          and "linear-gradient(135deg,#2dd4bf,#10b981)" in th and "#031512" in th and "rgba(6,10,18,.72)" in th
-          and "#f8fafc" in th and "tabular-nums" in th and ".nav-item.active .ic{color:#2dd4bf" in th)
+          and "#05080f" in th and "rgba(16,185,129" in th and "rgba(245,184,46" in th and "background-attachment:fixed" in th
+          and "rgba(11,16,28,.64)" in th and "blur(22px) saturate(145%)" in th and "rgba(57,255,136,.32)" in th
+          and "linear-gradient(135deg,#39ff88,#10b981)" in th and "#031512" in th and "rgba(6,10,18,.72)" in th
+          and "#f8fafc" in th and "tabular-nums" in th and ".nav-item.active .ic{color:#39ff88" in th)
     check("Scroll Reveal: ปิด animation เดิม · สถานะเริ่ม/แสดงผล · ลดภาพเคลื่อนไหว",
           ".view:not(.hidden) > *{animation:none!important}" in th and "translateY(24px)" in th
           and ".is-revealed{opacity:1;transform:translateY(0)}" in th and "prefers-reduced-motion:reduce" in th)
@@ -187,12 +192,14 @@ def test_frontend():
     check("รีวิว: เนื้อหาที่วาดใหม่ในการ์ดที่เผยแล้วไม่กระพริบ · ล้าง delay หลังเผย · คืนการยกการ์ดตอน hover",
           'parentElement.closest("[data-scroll-reveal]")' in sr and 'el.style.transitionDelay = ""' in sr
           and ".tile[data-scroll-reveal].is-revealed:hover{transform:translateY(-3px)}" in th)
-    check("รีวิว: โทนสีหลักทั้งระบบ (--grad/--acc · โลโก้ SVG · checkbox · ลิงก์) เป็น Teal→Emerald→Violet",
-          "--grad:linear-gradient(135deg,#2dd4bf,#34d399 52%,#8b5cf6)" in th and "#lgAuth stop:nth-child(1)" in th
-          and "accent-color:#2dd4bf" in th and ".link{color:#2dd4bf}" in th
-          and 'ctx.fillStyle="#ff2d95"' not in html)
-    check("กราฟ drawBars ใช้โทน #2dd4bf → #34d399 → #8b5cf6",
-          'grad.addColorStop(0,"#2dd4bf"); grad.addColorStop(.55,"#34d399"); grad.addColorStop(1,"#8b5cf6");' in html)
+    # v3.17.5: โทนสีตามโลโก้ AUTO SYSTEM+ — เขียวนีออน → มรกต → ทอง (แทน Teal→Emerald→Violet เดิม)
+    check("โทนสีหลักทั้งระบบ (--grad/--acc · checkbox · ลิงก์) เป็น เขียวนีออน→มรกต→ทอง ตามโลโก้",
+          "--grad:linear-gradient(135deg,#39ff88,#34d399 52%,#f5b82e)" in th
+          and "accent-color:#39ff88" in th and ".link{color:#39ff88}" in th
+          and not any(c in html for c in ("#2dd4bf", "#8b5cf6", "#ff2d95", "#00e5ff", "#8a2be2"))
+          and 'src="/static/brand-logo.webp"' in html)
+    check("กราฟ drawBars ใช้โทน #39ff88 → #34d399 → #f5b82e",
+          'grad.addColorStop(0,"#39ff88"); grad.addColorStop(.55,"#34d399"); grad.addColorStop(1,"#f5b82e");' in html)
 
 
 def test_unfinished():
