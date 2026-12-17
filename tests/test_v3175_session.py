@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""v3.17.5 — พักรอเมื่อ F5 ตอบ 503 · รอบใช้งาน 50 นาที (บันทึก → ออกจากระบบ → ปิด Chrome → รอ LOGIN → ค้นต่อ)
+
+ไม่เปิดเบราว์เซอร์จริง: ใช้หน้า/คอนเท็กซ์จำลอง และแทนการเปิด Chrome/รอเข้าสู่ระบบด้วยตัวจำลอง
+"""
+import os
+import shutil
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+TEST_DATA = Path(tempfile.mkdtemp(prefix="crimes_test_v3175s_"))
+os.environ["CRIMES_DATA_DIR"] = str(TEST_DATA / "data")
+os.environ["CRIMES_UPLOAD_DIR"] = str(TEST_DATA / "uploads")
+from _app import APP  # noqa: F401,E402
+
+import engine  # noqa: E402
+import worker  # noqa: E402
+
+PASS = FAIL = 0
+
+F5_PAGE = ("The requested URL was rejected. Please consult with your administrator.\n"
+           "Your support ID is ffd69216-f171-4b50-9ba0-cdb245d42444\n"
+           "Error 503 - Service Unavailable\nF5 site: sin2-sg\n[Go Back]")
+
+
+def check(name, cond, detail=""):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+        print(f"  ✓ {name}")
+    else:
+        FAIL += 1
+        print(f"  ✗ {name} {detail}")
+
+
+class TextPage:
+    def __init__(self, text):
+        self.text = text
+
+    def evaluate(self, js, *a):
+        return self.text
+
+
+class FakeCtx:
+    def __init__(self):
+        self.closed = False
+        self.pages = []
+
+    def new_page(self):
+        p = TextPage("")
+        p.goto = lambda *a, **k: None
+        self.pages.append(p)
+        return p
+
+    def close(self):
+        self.closed = True
+
+
+def wait_for(cond, timeout=5.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.05)
+    return cond()
+
+
+def test_detect():
+    print("ตรวจหน้า 503 และจัดกลุ่มข้อผิดพลาด")
+    check("หน้า F5 503 ถูกตรวจพบ", engine.is_server_error_page(TextPage(F5_PAGE)) is True)
+    check("หน้าเว็บปกติไม่ถูกนับเป็น 503",
+          engine.is_server_error_page(TextPage("CRIMES Search\nUsername\nPassword")) is False)
+    check("คำว่า Service Unavailable คำเดียวไม่พอ (ต้องเจอ ≥ 2 คำบ่งชี้)",
+          engine.is_server_error_page(TextPage("ข่าว: Service Unavailable ช่วงเช้า")) is False)
+    check("ข้อความ 503 ของ search_one_id = 'server'",
+          engine.classify_error(engine.SERVER_BUSY_TEXT + " — พักรอแล้วค้นแถวนี้ใหม่") == "server")
+    check("HTTP 503 จากการค้น = 'server'",
+          engine.classify_error("เว็บ CRIMES ตอบการค้นผิดพลาด (HTTP 503) — ระบบจะย้อนกลับมาลองแถวนี้ใหม่") == "server")
+    check("HTTP 500 ยังเป็น 'retry' ตามเดิม",
+          engine.classify_error("เว็บ CRIMES ตอบการค้นผิดพลาด (HTTP 500) — ระบบจะย้อนกลับมาลองแถวนี้ใหม่") == "retry")
+
+
+def quiet(m):
+    m._restore_app = lambda *a, **k: None
+    m._minimize_for_run = lambda *a, **k: None
+    m._split_screen = lambda *a, **k: None
+
+
+def test_server_rest():
+    print("พักรอเมื่อเจอ 503")
+    m = worker.RunManager()
+    quiet(m)
+    m.state = "running"
+    m.current_file, m.row = "งาน.xlsx", 57
+    m.SERVER_REST_MIN = (0.02, 0.04)               # 1.2 / 2.4 วินาที (ของจริง 5/10/15 นาที)
+    orig = worker.random.uniform
+    worker.random.uniform = lambda a, b: 0.0
+    try:
+        out = {}
+        t = threading.Thread(target=lambda: out.setdefault("ok", m._server_rest()))
+        t.start()
+        check("ระหว่างพัก: สถานะ paused · เหตุ server",
+              wait_for(lambda: m.state == "paused" and m.pause_reason == "server"))
+        check("ระหว่างพัก: ข้อความบอกนับถอยหลังและแถวที่จะค้นต่อ",
+              wait_for(lambda: "เหลืออีก" in m.message and "งาน.xlsx แถว 57" in m.message), m.message)
+        t.join(5)
+        check("พักครบแล้วกลับไปค้นต่อเอง", out.get("ok") is True and m.state == "running"
+              and m.pause_reason == "", f"{out} {m.state} {m.pause_reason}")
+        # ครั้งที่สองติดกันพักนานขึ้น · กด 'ลองต่อทันที' จบการพักก่อนเวลา
+        out.clear()
+        t = threading.Thread(target=lambda: out.setdefault("ok", m._server_rest()))
+        t0 = time.time()
+        t.start()
+        wait_for(lambda: m.pause_reason == "server" and "เหลืออีก" in m.message)
+        m.resume()
+        t.join(5)
+        check("กด 'ลองต่อทันที' จบการพักก่อนเวลา", out.get("ok") is True and time.time() - t0 < 2.0,
+              f"{time.time() - t0:.2f}s")
+        check("นับครั้งที่เจอ 503 ติดกัน", m._server_hits == 2, str(m._server_hits))
+        # กดหยุดระหว่างพัก → คืน False
+        out.clear()
+        t = threading.Thread(target=lambda: out.setdefault("ok", m._server_rest()))
+        t.start()
+        wait_for(lambda: m.pause_reason == "server")
+        m.stop()
+        t.join(5)
+        check("กด 'หยุด' ระหว่างพัก = หยุดรอบ", out.get("ok") is False)
+    finally:
+        worker.random.uniform = orig
+
+
+def test_brace_filename():
+    print("ชื่อไฟล์มีวงเล็บปีกกา")
+    m = worker.RunManager()
+    quiet(m)
+    m.state = "running"
+    m.current_file, m.row = "รายชื่อ{ชุด2}.xlsx", 3
+    m.SERVER_REST_MIN = (0.01,)
+    orig = worker.random.uniform
+    worker.random.uniform = lambda a, b: 0.0
+    try:
+        ok = m._server_rest()
+    except Exception as e:
+        ok = e
+    finally:
+        worker.random.uniform = orig
+    check("พักรอ 503 ได้แม้ชื่อไฟล์มี { }", ok is True, repr(ok))
+
+
+def test_session_break():
+    print("ครบ 50 นาที: บันทึก → ออกจากระบบ → ปิด Chrome → รอ LOGIN → ค้นต่อ")
+    m = worker.RunManager()
+    quiet(m)
+    m.state = "running"
+    m.current_file, m.row = "งาน.xlsx", 120
+    old_ctx, new_ctx = FakeCtx(), FakeCtx()
+    new_page = TextPage("")
+    m._ctx, m._page = old_ctx, TextPage("")
+    m._session_start = time.time() - m.SESSION_LIMIT - 1
+    m._login_event.set()                                   # ค้างจากการเข้าสู่ระบบรอบแรก
+    order = []
+    m._save_checked = lambda wb, xlsx, n=0: order.append("save") or True
+    orig_logout = engine.logout_crimes
+    engine.logout_crimes = lambda page, note=None: order.append("logout") or True
+    m._launch_with_retry = lambda p: order.append("launch") or new_ctx
+    seen = {}
+
+    def fake_await(ctx, page):
+        seen["login_event_cleared"] = not m._login_event.is_set()
+        seen["state"] = m.state
+        seen["msg"] = m.message
+        order.append("await_login")
+        return new_page
+    m._await_login = fake_await
+    orig = (engine.dismiss_announcement, engine.enter_classic_mode)
+    engine.dismiss_announcement = lambda *a, **k: False
+    engine.enter_classic_mode = lambda *a, **k: {}
+    try:
+        check("ครบ 50 นาทีแล้ว = ถึงเวลาพักรอบ", m._session_due() is True)
+        ctx = {"found_since_save": 2, "since_save": 1}
+        out = {}
+        t = threading.Thread(target=lambda: out.setdefault("ok", m._session_break(None, None, ctx)))
+        t.start()
+        check("รอ LOGIN: สถานะ paused · เหตุ session",
+              wait_for(lambda: m.state == "paused" and m.pause_reason == "session"
+                       and "LOGIN CRIMES อีกครั้ง" in m.message))
+        check("ก่อนรอ: บันทึกผล → ออกจากระบบ ตามลำดับ", order[:2] == ["save", "logout"], str(order))
+        check("ก่อนรอ: ปิด Chrome แล้ว", old_ctx.closed and m._ctx is None and not m.browser_open)
+        check("ข้อความนำทางบอกขั้นต่อไปครบ (กด LOGIN · เข้าสู่ระบบ · ค้นต่อจากแถวที่ค้าง)",
+              all(k in m.message for k in ("LOGIN CRIMES อีกครั้ง", "เข้าสู่ระบบ", "งาน.xlsx แถว 120")),
+              m.message)
+        check("ยังไม่เปิด Chrome ใหม่จนกว่าจะกด", "launch" not in order, str(order))
+        m.resume()                                          # ปุ่ม '▶ LOGIN CRIMES อีกครั้ง'
+        t.join(5)
+        check("กดแล้ว: เปิด Chrome ใหม่ → รอเข้าสู่ระบบ", order[2:] == ["launch", "await_login"], str(order))
+        check("ล้างสัญญาณเข้าสู่ระบบรอบก่อน (ต้องเข้าสู่ระบบใหม่จริง)", seen.get("login_event_cleared") is True)
+        check("ระหว่างรอเข้าสู่ระบบ: สถานะ awaiting_login บอกแถวที่จะค้นต่อ",
+              seen.get("state") == "awaiting_login" and "งาน.xlsx แถว 120" in seen.get("msg", ""))
+        check("เข้าสู่ระบบแล้ว: ค้นต่อด้วย Chrome ใหม่ · เริ่มนับ 50 นาทีใหม่",
+              out.get("ok") is True and m.state == "running" and m._ctx is new_ctx
+              and m._page is new_page and not m._session_due())
+        check("ตัวนับบันทึกถูกล้างหลังบันทึก", ctx["since_save"] == 0 and ctx["found_since_save"] == 0, str(ctx))
+    finally:
+        engine.logout_crimes = orig_logout
+        engine.dismiss_announcement, engine.enter_classic_mode = orig
+
+
+def test_session_stop():
+    print("กด 'หยุด' ระหว่างรอ LOGIN อีกครั้ง")
+    m = worker.RunManager()
+    quiet(m)
+    m.state = "running"
+    m._ctx, m._page = FakeCtx(), None
+    m._session_start = time.time() - m.SESSION_LIMIT - 1
+    m._save_checked = lambda *a, **k: True
+    m._launch_with_retry = lambda p: (_ for _ in ()).throw(AssertionError("ไม่ควรเปิด Chrome"))
+    out = {}
+    t = threading.Thread(target=lambda: out.setdefault("ok", m._session_break(None, None,
+                                                                            {"found_since_save": 0,
+                                                                             "since_save": 0})))
+    t.start()
+    wait_for(lambda: m.pause_reason == "session" and "LOGIN CRIMES อีกครั้ง" in m.message)
+    m.stop()
+    t.join(5)
+    check("หยุดแล้วไม่เปิด Chrome ใหม่ · คืน False", out.get("ok") is False and m._ctx is None)
+
+
+def main():
+    test_detect()
+    test_server_rest()
+    test_brace_filename()
+    test_session_break()
+    test_session_stop()
+    print(f"\nผล: ผ่าน {PASS} · ตก {FAIL}")
+    return 1 if FAIL else 0
+
+
+try:
+    code = main()
+finally:
+    shutil.rmtree(TEST_DATA, ignore_errors=True)
+raise SystemExit(code)

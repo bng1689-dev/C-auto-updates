@@ -20,6 +20,15 @@ BROKEN = """<html><body><div class="cdk-overlay-pane"><div>Loading chunk 7 faile
 <button onclick="sessionStorage.ok='popup';this.parentElement.remove()">ยืนยัน</button></div>
 <div><button onclick="sessionStorage.ok='wrong'">ยืนยัน</button></div></body></html>"""
 OK = "<html><body><h1>CRIMES Search</h1><input id=user></body></html>"
+# v3.17.5: เว็บหลังเข้าสู่ระบบ — 'ออกจากระบบ' ซ่อนในเมนูผู้ใช้บนแถบหัวเว็บ (มีไอคอนข้างคำ) · ในหน้ามีการ์ด profile ล่อไว้
+PAGES = {
+    "/app": """<html><body><nb-layout-header style="display:block">
+<nb-user style="display:block" onclick="document.getElementById('m').style.display='block'">ผู้ใช้</nb-user>
+<ul id="m" style="display:none"><li><a href="/login"><span>exit_to_app</span> ออกจากระบบ</a></li></ul>
+</nb-layout-header><div class="profile-card" onclick="sessionStorage.bad='profile'">ข้อมูลบุคคล ออกจากระบบ ทะเบียน
+ประวัติ รายละเอียดคดีทั้งหมดของบุคคลนี้ยาวมากเกินสี่สิบตัวอักษร</div></body></html>""",
+    "/login": "<html><body><h1>CRIMES Search</h1><input type=password></body></html>",
+}
 
 
 def check(name, cond, detail=""):
@@ -34,12 +43,15 @@ def check(name, cond, detail=""):
 
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path != "/":          # favicon ฯลฯ ไม่นับเป็นการโหลดหน้า
+        if self.path in PAGES:        # หน้าจำลองสำหรับทดสอบการออกจากระบบ (v3.17.5)
+            body = PAGES[self.path].encode()
+        elif self.path != "/":        # favicon ฯลฯ ไม่นับเป็นการโหลดหน้า
             self.send_response(404)
             self.end_headers()
             return
-        HITS["n"] += 1
-        body = (BROKEN if HITS["n"] == 1 else OK).encode()
+        else:
+            HITS["n"] += 1
+            body = (BROKEN if HITS["n"] == 1 else OK).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -75,6 +87,11 @@ def main():
               str(page.evaluate("sessionStorage.ok")))
         check("แจ้งในบันทึก", any("Loading chunk failed" in m for m in logs), str(logs))
         check("หน้าปกติไม่ถูกโหลดซ้ำ", engine.recover_chunk_error(page) is False and HITS["n"] == 2)
+        # v3.17.5: ออกจากระบบผ่านเมนูผู้ใช้ — ต้องไม่กดการ์ดข้อมูลบุคคล
+        page.goto(f"http://127.0.0.1:{PORT}/app")
+        out = engine.logout_crimes(page, note=logs.append)
+        check("ออกจากระบบผ่านเมนูผู้ใช้แล้วกลับหน้าเข้าสู่ระบบ", out is True and "/login" in page.url, page.url)
+        check("ไม่กดการ์ดข้อมูลบุคคลที่มีคำว่าออกจากระบบ", page.evaluate("sessionStorage.bad") is None)
         b.close()
     srv.shutdown()
     print(f"\nผล: ผ่าน {PASS} · ตก {FAIL}")
