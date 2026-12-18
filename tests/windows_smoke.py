@@ -18,6 +18,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 APP = Path(sys.argv[1]).resolve()
+EXPECT_DPI = int(sys.argv[2]) if len(sys.argv) > 2 else 0      # 120 = 125% · 144 = 150% (0 = ไม่ตรวจ)
 os.environ["CRIMES_DATA_DIR"] = tempfile.mkdtemp(prefix="crimes_win_smoke_")
 os.environ["CRIMES_UPLOAD_DIR"] = tempfile.mkdtemp(prefix="crimes_win_smoke_up_")
 os.environ["CRIMES_NO_DEFAULT_HUB"] = "1"            # ห้ามยิงศูนย์กลางจริงจาก CI
@@ -115,6 +116,8 @@ def main_checks(window, done):
         dpi = ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd))
         sc = dpi / 96.0
         print(f"    พื้นที่ทำงานจริง: {(wl, wt, wr, wb)} px · DPI {dpi} (สเกล {sc:.2f})", flush=True)
+        if EXPECT_DPI:
+            check(f"จอถูกตั้งสเกลตามที่ต้องการทดสอบ (DPI {EXPECT_DPI})", dpi == EXPECT_DPI, f"ได้ {dpi}")
         check("_work_area คืนพื้นที่ทำงานแบบ logical ตรงกับของจริง ÷ สเกล",
               area is not None and abs(area[2] - (wr - wl) / sc) < 1.5 and abs(area[3] - (wb - wt) / sc) < 1.5, str(area))
         split = desktop._make_split_hook(window)

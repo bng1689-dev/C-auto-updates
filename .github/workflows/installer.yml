@@ -26,6 +26,9 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"          # ไฟล์ในรีโปเป็น UTF-8 (versions.json มีภาษาไทย) — ไม่งั้น Python บน Windows อ่านด้วย cp1252 แล้วล้ม
+      PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

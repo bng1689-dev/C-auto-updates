@@ -77,6 +77,23 @@ jobs:
           $env:PYTHONIOENCODING = "utf-8"
           & "$i\runtime\python.exe" tests\windows_smoke.py "$i\app"
           exit $LASTEXITCODE
+      - name: จอสเกล 125% และ 150% — แบ่งจอยังเท่ากันและไม่ล้นจอ
+        shell: powershell
+        run: |
+          # change the display scale live (SPI_SETLOGICALDPIOVERRIDE: steps relative to the recommended scale), then re-run the smoke test
+          Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, int b, IntPtr c, uint d);'
+          $i = "$env:LOCALAPPDATA\CRIMES-AUTO"
+          $env:PYTHONIOENCODING = "utf-8"
+          $fail = 0
+          foreach ($step in @(@(1, 120), @(2, 144))) {
+            [W.U]::SystemParametersInfo(0x009F, $step[0], [IntPtr]::Zero, 1) | Out-Null
+            Start-Sleep -Seconds 4
+            Write-Host "=== display scale step $($step[0]) (expect DPI $($step[1])) ==="
+            & "$i\runtime\python.exe" tests\windows_smoke.py "$i\app" $step[1]
+            if ($LASTEXITCODE -ne 0) { $fail = 1 }
+          }
+          [W.U]::SystemParametersInfo(0x009F, 0, [IntPtr]::Zero, 1) | Out-Null
+          exit $fail
       - name: ชุดปกติ — รหัสผิดถูกปฏิเสธ · รหัสถูกติดตั้งทับได้
         shell: powershell
         run: |
