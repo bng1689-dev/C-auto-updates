@@ -76,7 +76,14 @@ function Read-Secret($prompt) {
     try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($p) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }
 }
 $ok = $false
-if ($Password) { $ok = Test-GatePassword $Password }
+# v3.18.0: ชุดติดตั้งแบบ 1 คลิก (install.json ไม่มี gate · one_click=true) — ไม่ถามรหัสเริ่มติดตั้ง
+# การเข้าใช้งานคุมด้วยคีย์เชิญในโปรแกรมแทน · โหมดกู้รหัส Superadmin ต้องใช้ชุดที่มีรหัสเริ่มติดตั้งเท่านั้น
+$OneClick = (-not $Meta.PSObject.Properties['gate']) -and ($Meta.PSObject.Properties['one_click']) -and ($Meta.one_click -eq $true)
+if ($OneClick) {
+    if ($ResetSuperadmin -eq $true) { Fail "ชุดติดตั้งแบบ 1 คลิกกู้รหัส Superadmin ไม่ได้ — ใช้ชุดติดตั้งที่มีรหัสเริ่มติดตั้ง (ขอจากผู้ดูแลโครงการ)" }
+    $ok = $true
+}
+elseif ($Password) { $ok = Test-GatePassword $Password }
 elseif ($Silent) { Fail "โหมด -Silent ต้องระบุ -Password <รหัสเริ่มติดตั้ง>" }
 else {
     for ($try = 1; $try -le 3; $try++) {
@@ -87,7 +94,7 @@ else {
     }
 }
 if (-not $ok) { Fail "รหัสเริ่มติดตั้งไม่ถูกต้อง — ยกเลิกการติดตั้ง" }
-Log "รหัสเริ่มติดตั้งถูกต้อง · ติดตั้ง v$newVer (เดิม: '$curVer') → $Install"
+Log "$(if ($OneClick) { 'ชุดติดตั้ง 1 คลิก (ไม่มีรหัสเริ่มติดตั้ง)' } else { 'รหัสเริ่มติดตั้งถูกต้อง' }) · ติดตั้ง v$newVer (เดิม: '$curVer') → $Install"
 # v3.17.1: ตรวจโหมดกู้รหัสก่อนแตะการติดตั้งเดิม (ปิดโปรแกรม/คัดลอกไฟล์) — ไม่ผ่าน = ไม่เปลี่ยนอะไรเลย
 if ($ResetSuperadmin -and $Silent) { Fail "โหมดกู้รหัส Superadmin ใช้กับ -Silent ไม่ได้ (ต้องแสดงรหัสกู้บนจอ)" }
 if ($ResetSuperadmin -and -not (Test-Path (Join-Path $Install "app\backend\data\data.db"))) {

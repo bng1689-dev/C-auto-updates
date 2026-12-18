@@ -583,14 +583,14 @@ def ui_checks(member_uid):
         # ---- กริดอัตโนมัติ: ไม่มีแถบเลื่อนแนวนอนทั้งหน้า ทุกหน้า ทุกความกว้าง ----
         views = ["dashboard", "run", "history", "members", "billing", "live", "audit", "settings"]
         bad = []
-        for width in (1920, 1366, 1024, 960):
+        for width in (1920, 1366, 1024, 960, 768, 683, 640, 600):     # v3.18.0: + ความกว้างครึ่งจอ (โปรแกรมคู่กับ Chrome)
             page.set_viewport_size({"width": width, "height": 860})
             for v in views:
                 goto(v)
                 ov = overflow()
                 if ov > 1:
                     bad.append(f"{v}@{width}:+{ov}px")
-        check("ทุกหน้า × กว้าง 1920/1366/1024/960 — ไม่ล้นแนวนอน", not bad, str(bad))
+        check("ทุกหน้า × กว้าง 1920/1366/1024/960/768/683/640/600 — ไม่ล้นแนวนอน", not bad, str(bad))
         page.set_viewport_size({"width": 1920, "height": 900})
         goto("dashboard")
         page.wait_for_timeout(900)            # ไทล์แดชบอร์ดลอยเข้าแบบไล่จังหวะ — รอให้นิ่งก่อนวัดตำแหน่ง

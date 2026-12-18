@@ -155,8 +155,22 @@ for cmd in json.loads(sys.stdin.read() or "[]"):
     # ---- v3.10.0: สมัครใช้งานเอง ----
     elif op == "register":
         r = c.post("/api/register", json={"username": cmd["u"], "password": cmd["p"], "password2": cmd.get("p2", cmd["p"]),
-                                          "display_name": cmd.get("name", ""), "hub_code": cmd.get("code", "")})
+                                          "display_name": cmd.get("name", ""), "hub_code": cmd.get("code", ""),
+                                          "invite_key": cmd.get("invite", "")})
         out[key] = [r.status_code, r.get_json()]
+    # ---- v3.18.0: คีย์เชิญ ----
+    elif op == "invites":
+        r = c.get("/api/hub/invites")
+        out[key] = [r.status_code, r.get_json()]
+    elif op == "invite_create":
+        r = c.post("/api/hub/invites", json={"count": cmd.get("count", 1), "label": cmd.get("label", "")})
+        out[key] = [r.status_code, r.get_json()]
+    elif op == "invite_revoke":
+        r = c.post("/api/hub/invites/revoke", json={"id": cmd["id"]})
+        out[key] = [r.status_code, r.get_json()]
+    elif op == "machine_id":
+        import auth as _auth
+        out[key] = _auth.machine_id()
     elif op == "auth_state":
         out[key] = c.get("/api/auth/state").get_json()
     elif op == "clear_throttle":                 # ล้างตัวนับหน่วงสมัคร/ล็อกอิน (ชุดทดสอบยิงติดกันหลายครั้ง)

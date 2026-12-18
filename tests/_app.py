@@ -22,6 +22,9 @@ from pathlib import Path
 # ชุดทดสอบห้ามยิงศูนย์กลางจริงเด็ดขาด → ปิดค่าฝังนี้ก่อน import โค้ดแอปเสมอ (ไฟล์นี้คือด่านแรกของทุกไฟล์ทดสอบ)
 # ไฟล์ทดสอบที่ต้องการทดลองพฤติกรรม 'ฝังรหัส' ให้ตั้ง config/token เองกับศูนย์กลางจำลอง
 os.environ.setdefault("CRIMES_NO_DEFAULT_HUB", "1")
+# v3.18.0: สมัครใช้งานต้องมีคีย์เชิญ — ชุดทดสอบของขั้นตอน 'ส่งคำขอรออนุมัติ' แบบเดิม (v3.10.0/v3.15.0) ยังต้องสมัครแบบไม่มีคีย์ได้
+# ชุดที่ทดสอบคีย์เชิญเอง (test_v3180.py) ตั้งค่านี้เป็นค่าว่างก่อน import
+os.environ.setdefault("CRIMES_INVITE_OPTIONAL", "1")
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))

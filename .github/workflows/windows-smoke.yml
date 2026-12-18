@@ -1,0 +1,108 @@
+name: windows-smoke
+
+# ตรวจบน Windows จริง (v3.18.0): สร้างชุดติดตั้งตัวเต็ม → รัน Install.ps1 จริง → ตรวจโปรแกรมที่ติดตั้งด้วย tests/windows_smoke.py
+#   • ชุด 1 คลิก (--one-click): ติดตั้งได้โดยไม่ถามรหัส · โหมดกู้รหัส Superadmin ถูกปฏิเสธ
+#   • ชุดปกติ (มีรหัสเริ่มติดตั้ง): รหัสผิดถูกปฏิเสธ · รหัสถูกติดตั้งทับได้
+#   • หน้าต่างโปรแกรมจริง + Chromium จริง แบ่งจอครึ่งละเท่ากัน · พับ/คืน Chromium · เสียง · รหัสประจำเครื่อง
+# รหัสที่ใช้ในงานนี้สุ่มใหม่ทุกครั้งและใช้เฉพาะในเครื่อง CI — ไม่ใช่รหัสจริงของโครงการ และไม่มีการแนบชุดติดตั้งออกไป
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tools/build_installer.py"
+      - "tools/installer/**"
+      - "tests/windows_smoke.py"
+      - ".github/workflows/windows-smoke.yml"
+      - "update-manifest.json"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"          # ไฟล์ในรีโปเป็น UTF-8 (มีภาษาไทย) — ไม่งั้น Python บน Windows อ่านด้วย cp1252 แล้วล้ม
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: ติดตั้ง Playwright รุ่นเดียวกับที่ชุดติดตั้งใช้
+        shell: bash
+        run: pip install "playwright==$(python -c "import json;print(json.load(open('tools/installer/versions.json'))['playwright'])")"
+      - name: สร้างชุดติดตั้ง 1 คลิก และชุดปกติ (รหัสสุ่มเฉพาะงานนี้)
+        shell: bash
+        run: |
+          export CRIMES_SEED_PASSWORD="$(python -c "import secrets;print(secrets.token_urlsafe(12))")"
+          GATE="$(python -c "import secrets;print(secrets.token_urlsafe(12))")"
+          echo "::add-mask::$GATE"
+          echo "SMOKE_GATE=$GATE" >> "$GITHUB_ENV"
+          python tools/build_installer.py --one-click --no-zip --out dist_oneclick
+          CRIMES_INSTALL_PASSWORD="$GATE" python tools/build_installer.py --no-zip --out dist_gated --skip-browsers
+      - name: Install.ps1 — ตรวจไวยากรณ์ด้วยตัวแยกวิเคราะห์ของ PowerShell
+        shell: pwsh
+        run: |
+          $errs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path tools/installer/Install.ps1), [ref]$null, [ref]$errs) | Out-Null
+          if ($errs.Count) { $errs | ForEach-Object { Write-Host $_ }; exit 1 }
+          Write-Host "Install.ps1: ไม่มีข้อผิดพลาดทางไวยากรณ์"
+      - name: ชุด 1 คลิก — โหมดกู้รหัส Superadmin ต้องถูกปฏิเสธ
+        shell: powershell
+        run: |
+          $d = (Get-ChildItem dist_oneclick -Directory | Where-Object Name -like "CRIMES_AUTO_Setup_OneClick_v*").FullName
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent -ResetSuperadmin
+          if ($LASTEXITCODE -eq 0) { Write-Host "expected refusal"; exit 1 }
+          if (Test-Path "$env:LOCALAPPDATA\CRIMES-AUTO\app") { Write-Host "nothing should be installed"; exit 1 }
+          Write-Host "refused as expected (exit $LASTEXITCODE)"; exit 0
+      - name: ชุด 1 คลิก — ติดตั้งจริงโดยไม่ใส่รหัส
+        shell: powershell
+        run: |
+          $d = (Get-ChildItem dist_oneclick -Directory | Where-Object Name -like "CRIMES_AUTO_Setup_OneClick_v*").FullName
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:TEMP\CRIMES-AUTO-install.log" -ErrorAction SilentlyContinue; exit 1 }
+          $i = "$env:LOCALAPPDATA\CRIMES-AUTO"
+          foreach ($f in @("app\VERSION", "app\desktop.py", "app\frontend\static\sounds\session-end-th.wav", "app\backend\seed_account.json", "runtime\pythonw.exe")) {
+            if (-not (Test-Path (Join-Path $i $f))) { Write-Host "missing file $f"; exit 1 }
+          }
+          Write-Host "installed: $(Get-Content "$i\app\VERSION")"; exit 0
+      - name: ตรวจโปรแกรมที่ติดตั้งบน Windows จริง (หน้าต่าง · Chromium · เสียง · รหัสประจำเครื่อง)
+        shell: powershell
+        run: |
+          # CI screen defaults to 1024x768 (too narrow to split) - use 1920x1080 so the split is really exercised
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { Write-Host "could not set display resolution: $_" }
+          $i = "$env:LOCALAPPDATA\CRIMES-AUTO"
+          $env:PYTHONIOENCODING = "utf-8"
+          & "$i\runtime\python.exe" tests\windows_smoke.py "$i\app"
+          exit $LASTEXITCODE
+      - name: จอสเกล 125% และ 150% — แบ่งจอยังเท่ากันและไม่ล้นจอ
+        shell: powershell
+        run: |
+          # change the display scale live (SPI_SETLOGICALDPIOVERRIDE: steps relative to the recommended scale), then re-run the smoke test
+          Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, int b, IntPtr c, uint d);'
+          $i = "$env:LOCALAPPDATA\CRIMES-AUTO"
+          $env:PYTHONIOENCODING = "utf-8"
+          $fail = 0
+          foreach ($step in @(@(1, 120), @(2, 144))) {
+            [W.U]::SystemParametersInfo(0x009F, $step[0], [IntPtr]::Zero, 1) | Out-Null
+            Start-Sleep -Seconds 4
+            Write-Host "=== display scale step $($step[0]) (expect DPI $($step[1])) ==="
+            & "$i\runtime\python.exe" tests\windows_smoke.py "$i\app" $step[1]
+            if ($LASTEXITCODE -ne 0) { $fail = 1 }
+          }
+          [W.U]::SystemParametersInfo(0x009F, 0, [IntPtr]::Zero, 1) | Out-Null
+          exit $fail
+      - name: ชุดปกติ — รหัสผิดถูกปฏิเสธ · รหัสถูกติดตั้งทับได้
+        shell: powershell
+        run: |
+          $d = (Get-ChildItem dist_gated -Directory | Where-Object Name -like "CRIMES_AUTO_Setup_v*").FullName
+          Copy-Item "$((Get-ChildItem dist_oneclick -Directory | Where-Object Name -like 'CRIMES_AUTO_Setup_OneClick_v*').FullName)\browsers" "$d\browsers" -Recurse -Force
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent -Password "wrong-password"
+          if ($LASTEXITCODE -eq 0) { Write-Host "wrong password must be refused"; exit 1 }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent
+          if ($LASTEXITCODE -eq 0) { Write-Host "gated package without a password must be refused"; exit 1 }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent -Password "$env:SMOKE_GATE"
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:TEMP\CRIMES-AUTO-install.log" -ErrorAction SilentlyContinue; exit 1 }
+          Write-Host "gated package: wrong/missing password refused, right password installs"; exit 0

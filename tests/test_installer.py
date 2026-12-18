@@ -262,6 +262,33 @@ def main():
           "hub_seed.json" in (bi.TPL / "Install.ps1").read_text(encoding="utf-8-sig")
           and "hub_seed.json" in (ROOT / "tools" / "release.py").read_text(encoding="utf-8"))
 
+    # ---- v3.18.0: ชุดติดตั้ง 1 คลิก (--one-click) — ไม่มีรหัสเริ่มติดตั้ง ----
+    print("\n── ชุดติดตั้ง 1 คลิก ──")
+    os.environ.pop(bi.ENV_GATE, None)                 # ไม่มีรหัสเริ่มติดตั้งให้เลย — ต้องไม่ถาม/ไม่ล้ม
+    os.environ[bi.ENV_HUB] = "unit-test-hub-token-0123456789"
+    out1 = TMP / "dist_oneclick"
+    rc = bi.main(["--out", str(out1), "--one-click", "--skip-browsers", "--skip-runtime", "--no-zip"])
+    d1 = out1 / "CRIMES_AUTO_Setup_OneClick_v5.0.0"
+    m1 = json.loads((d1 / "install.json").read_text(encoding="utf-8"))
+    check("--one-click สร้างได้โดยไม่ต้องมีรหัสเริ่มติดตั้ง", rc == 0 and d1.is_dir())
+    check("install.json: ไม่มี gate · one_click=true", "gate" not in m1 and m1.get("one_click") is True, str(m1))
+    s1 = json.loads((d1 / "seed_account.json").read_text(encoding="utf-8"))
+    check("ยังฝังบัญชี Super Admin (แฮชเท่านั้น) และรหัสลับศูนย์กลาง",
+          pbkdf2(SEED, s1["salt"], 200000) == s1["password_hash"] and (d1 / "hub_seed.json").exists() and m1.get("hub_seed") is True)
+    leaks = [p.name for p in d1.rglob("*") if p.is_file() and SEED.encode() in p.read_bytes()]
+    check("ชุด 1 คลิก: ไม่มีรหัสผ่านเป็นข้อความธรรมดา", leaks == [], str(leaks))
+    ps = (d1 / "Install.ps1").read_text(encoding="utf-8-sig")
+    i_one, i_ask = ps.index("if ($OneClick) {"), ps.index('Read-Secret "รหัสเริ่มติดตั้ง')
+    check("Install.ps1: ชุด 1 คลิกข้ามการถามรหัส (ตรวจ one_click ก่อนถึงขั้นถามรหัส)",
+          "$Meta.PSObject.Properties['gate']" in ps and "$Meta.one_click -eq $true" in ps and i_one < i_ask)
+    check("Install.ps1: ชุด 1 คลิกไม่ยอมทำโหมดกู้รหัส Superadmin (ไม่มีรหัสคุม)",
+          "ชุดติดตั้งแบบ 1 คลิกกู้รหัส Superadmin ไม่ได้" in ps
+          and ps.index("ชุดติดตั้งแบบ 1 คลิกกู้รหัส Superadmin ไม่ได้") < ps.index("$ok = $true", i_one))
+    check("Install.ps1: ชุดที่มี gate ยังต้องผ่านรหัสเหมือนเดิม (install.json มี gate → ไม่ใช่ 1 คลิก)",
+          "elseif ($Password) { $ok = Test-GatePassword $Password }" in ps and "gate" in meta and not meta.get("one_click"))
+    os.environ.pop(bi.ENV_HUB, None)
+    os.environ[bi.ENV_GATE] = GATE
+
     print(f"\nผล: ผ่าน {PASS} · ตก {FAIL}")
     return 1 if FAIL else 0
 
