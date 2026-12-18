@@ -371,7 +371,7 @@ def main():
     hub_src = (app_backend / "hub.py").read_text(encoding="utf-8")
     worker_src = (app_backend / "worker.py").read_text(encoding="utf-8")
     html_src = (app_backend.parent / "frontend" / "index.html").read_text(encoding="utf-8")
-    check("hub_gas.js = 3.11.0 · มี upload/drive_cfg/โควตา", "HUB_SCRIPT_VERSION = '3.11.0'" in gas_src
+    check("hub_gas.js ≥ 3.11.0 (ปัจจุบัน 3.18.0) · มี upload/drive_cfg/โควตา", "HUB_SCRIPT_VERSION = '3.18.0'" in gas_src
           and "kind === 'upload'" in gas_src and "kind === 'drive_cfg'" in gas_src
           and "MAX_UPLOADS_PER_DAY" in gas_src)
     check("โปรแกรมยังต้องการสคริปต์ ≥ 3.10.0 เท่าเดิม (ไดรฟ์เป็นของเสริม ไม่บังคับวางสคริปต์ใหม่)",

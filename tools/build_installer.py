@@ -3,6 +3,7 @@
 
     python tools/build_installer.py                 # ใช้แพ็กเกจรุ่นล่าสุดตาม update-manifest.json
     python tools/build_installer.py --skip-browsers  # ไม่ดาวน์โหลด Chromium (ทดสอบโครงสร้างเร็ว ๆ)
+    python tools/build_installer.py --one-click      # v3.18.0: ชุด 1 คลิก — ไม่ถามรหัสเริ่มติดตั้ง (สมัครด้วยคีย์เชิญ)
 
 ผลลัพธ์: dist/CRIMES_AUTO_Setup_v<ver>/ + dist/CRIMES_AUTO_Setup_v<ver>.zip (+ .sha256)
     app/         โปรแกรมรุ่นล่าสุด (จาก zip อัปเดต · ตัดไฟล์ใน app/OBSOLETE.txt และ __pycache__ ออก)
@@ -375,10 +376,15 @@ def write_meta(dist, version, gate_pw, seed_pw, app_iter, pyver, chromium_rev, h
         "product": PRODUCT, "version": version, "built_at": datetime.now().isoformat(timespec="seconds"),
         "python": pyver, "playwright": VERSIONS["playwright"], "chromium_revision": chromium_rev,
         "install_dir": "%LOCALAPPDATA%\\CRIMES-AUTO",
-        "gate": {"algo": "pbkdf2_sha256", "iterations": int(VERSIONS["gate_iterations"]), "salt": gate_salt,
-                 "hash": pbkdf2_hex(gate_pw, gate_salt, int(VERSIONS["gate_iterations"]))},
         "seed_username": VERSIONS["seed_username"],
     }
+    if gate_pw:
+        meta["gate"] = {"algo": "pbkdf2_sha256", "iterations": int(VERSIONS["gate_iterations"]), "salt": gate_salt,
+                        "hash": pbkdf2_hex(gate_pw, gate_salt, int(VERSIONS["gate_iterations"]))}
+    else:
+        # v3.18.0: ชุดติดตั้งแบบ 1 คลิก (--one-click) — ไม่มีด่านรหัสเริ่มติดตั้ง · Install.ps1 ข้ามการถามรหัส
+        # (การเข้าใช้งานคุมด้วยคีย์เชิญ 1 คีย์ต่อ 1 เครื่องแทน) และไม่ยอมทำโหมดกู้รหัส Superadmin
+        meta["one_click"] = True
     (dist / INSTALL_JSON).write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     seed = {
         "username": VERSIONS["seed_username"], "display_name": VERSIONS.get("seed_display_name", VERSIONS["seed_username"]),
@@ -447,7 +453,13 @@ def self_check(dist, version, secrets_plain, full):
                 problems.append(f"พบรหัสเป็นข้อความธรรมดาใน {p.relative_to(dist).as_posix()}")
     meta = json.loads((dist / INSTALL_JSON).read_text(encoding="utf-8"))
     seed = json.loads((dist / SEED_FILE).read_text(encoding="utf-8"))
-    for label, h in (("install.json gate.hash", meta["gate"]["hash"]), ("seed password_hash", seed["password_hash"])):
+    hashes = [("seed password_hash", seed["password_hash"])]
+    if meta.get("one_click"):
+        if "gate" in meta:
+            problems.append("ชุด 1 คลิกต้องไม่มี gate ใน install.json")
+    else:
+        hashes.append(("install.json gate.hash", (meta.get("gate") or {}).get("hash", "")))
+    for label, h in hashes:
         if not re.fullmatch(r"[0-9a-f]{64}", h):
             problems.append(f"{label} ไม่ใช่แฮช sha256 hex")
     if problems:
@@ -475,6 +487,9 @@ def main(argv=None):
     ap.add_argument("--skip-browsers", action="store_true", help="ไม่ดาวน์โหลด Chromium (ทดสอบโครงสร้าง)")
     ap.add_argument("--skip-runtime", action="store_true", help="ไม่ดาวน์โหลด Python/wheels (ทดสอบโครงสร้าง)")
     ap.add_argument("--no-zip", action="store_true", help="ไม่บีบอัดเป็น zip")
+    ap.add_argument("--one-click", action="store_true",
+                    help="v3.18.0: ชุดติดตั้ง 1 คลิก — ไม่มีรหัสเริ่มติดตั้ง (ไม่ต้องตั้ง CRIMES_INSTALL_PASSWORD) · "
+                         "ยังฝังบัญชี Super Admin เริ่มต้นและรหัสลับศูนย์กลาง · ผู้ใช้สมัครด้วยคีย์เชิญ")
     ap.add_argument("--gate-password-file", help="อ่านรหัสเริ่มติดตั้งจากไฟล์นอกรีโป (แทน env)")
     ap.add_argument("--seed-password-file", help="อ่านรหัสบัญชีเริ่มต้นจากไฟล์นอกรีโป (แทน env)")
     ap.add_argument("--hub-token-file", help="v3.10.0 (ไม่บังคับ): อ่าน HUB_TOKEN ของศูนย์กลางจากไฟล์นอกรีโป → ฝัง hub_seed.json")
@@ -482,7 +497,7 @@ def main(argv=None):
 
     zip_path, version = latest_zip()
     log(f"CRIMES AUTO — สร้างชุดติดตั้งตัวเต็ม v{version} จาก {zip_path.name}")
-    gate_pw = get_secret(ENV_GATE, "รหัสเริ่มติดตั้ง", args.gate_password_file)
+    gate_pw = "" if args.one_click else get_secret(ENV_GATE, "รหัสเริ่มติดตั้ง", args.gate_password_file)
     seed_pw = get_secret(ENV_SEED, f"รหัสผ่านบัญชี {VERSIONS['seed_username']} เริ่มต้น", args.seed_password_file)
     hub_token = os.environ.get(ENV_HUB, "").strip()
     if not hub_token and args.hub_token_file:
@@ -513,13 +528,17 @@ def main(argv=None):
     self_check(dist, version, [gate_pw, seed_pw, hub_token], full)
     log("  · " + ("ฝังรหัสลับศูนย์กลาง (hub_seed.json) — เครื่องใหม่เชื่อมศูนย์กลางเองแล้วกด 'สมัครใช้งาน' ได้เลย" if hub_token
                   else "ไม่ได้ฝังรหัสลับศูนย์กลาง (ตั้ง CRIMES_HUB_TOKEN ถ้าต้องการ) — ผู้สมัครต้องกรอกรหัสเชื่อมต่อครั้งแรก"))
+    if args.one_click:
+        log("  · ชุด 1 คลิก: ไม่มีรหัสเริ่มติดตั้ง · ทุกเครื่องที่ติดตั้งมีบัญชี " + VERSIONS["seed_username"]
+            + " รหัสเดียวกัน — เก็บรหัสนี้เป็นความลับ และเปลี่ยนหลังเข้าใช้ครั้งแรก")
     del gate_pw, seed_pw, hub_token
     size = sum(p.stat().st_size for p in dist.rglob("*") if p.is_file())
     log(f"✓ {dist} ({size / 1e6:,.0f} MB){'' if full else ' — ชุดทดสอบโครงสร้าง ไม่ใช่ชุดติดตั้งจริง'}")
     if not args.no_zip:
         out, digest = make_zip(dist)
         log(f"✓ {out.name} ({out.stat().st_size / 1e6:,.0f} MB) sha256 {digest}")
-    log("ถัดไป: ส่ง zip ให้เครื่องปลายทาง → แตก → ดับเบิลคลิก ติดตั้ง.bat → ใส่รหัสเริ่มติดตั้ง")
+    log("ถัดไป: ส่ง zip ให้เครื่องปลายทาง → แตก → ดับเบิลคลิก ติดตั้ง.bat"
+        + (" (ชุด 1 คลิก: ไม่ถามรหัส — ผู้ใช้สมัครด้วยคีย์เชิญในโปรแกรม)" if args.one_click else " → ใส่รหัสเริ่มติดตั้ง"))
     return 0
 
 

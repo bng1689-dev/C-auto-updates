@@ -85,7 +85,7 @@
  */
 
 // v3.9.2: รุ่นของสคริปต์นี้ — ส่งกลับในทุกคำตอบ (ver) ให้โปรแกรมโชว์ว่า Deploy รุ่นไหนอยู่จริง (รุ่นเก่าไม่ส่ง = 'รุ่นเก่า')
-var HUB_SCRIPT_VERSION = '3.11.0';
+var HUB_SCRIPT_VERSION = '3.18.0';
 
 var HUB_TOKEN = 'เปลี่ยนรหัสนี้ก่อนใช้งานจริง';
 // v3.7.0: รหัสผู้ดูแลศูนย์กลาง — เซ็นก้อน members ที่ "แก้ไดเรกทอรี" (ดูกติกาด้านบน) · ต้องต่างจาก HUB_TOKEN
@@ -99,6 +99,11 @@ var MEMBERS_SHEET = 'members';
 var MEMBER_COLS = ['username', 'display_name', 'role', 'permissions', 'active', 'password_hash', 'salt',
                    'rate_per_name', 'created_at', 'updated_at', 'deleted', 'rev', 'updated_by', 'received_at', 'teams',
                    'pending'];
+// v3.18.0: คีย์เชิญ — 1 คีย์ = 1 บัญชี บน 1 เครื่อง · เก็บเฉพาะแฮชของคีย์ (คีย์จริงสร้างและแสดงที่เครื่อง Super Admin ครั้งเดียว)
+var INVITES_SHEET = 'invites';
+var INVITE_COLS = ['key_hash', 'hint', 'label', 'created_at', 'machine_id', 'username', 'used_at', 'revoked'];
+var INVITE_SALT = 'crimes-invite-v1';   // ค่าคงที่สาธารณะ (ใช้ HMAC เป็นตัวแฮช) — ต้องตรงกับ hub.invite_hash ในโปรแกรม
+var MAX_INVITES = 2000;
 var MAX_PENDING = 200;   // จำกัดคำขอค้าง — URL เป็นสาธารณะ กันคนนอกยิงคำขอปลอมจนชีตบวม (เกิน → reason 'full')
 // v3.9.0: สมุดกองกลางกลาง — origin = เครื่องที่บันทึกรายการ (ไม่เปลี่ยนแม้เครื่องอื่นลบ) · updated_by = เครื่องที่แก้ล่าสุด
 var LEDGER_SHEET = 'ledger';
@@ -234,7 +239,99 @@ function _otherActiveAdmins(map, except) {
 
 /** v3.7.0: รับแถวที่เครื่องลูกแก้ → ตรวจ rev / สิทธิ์ / Super Admin คนสุดท้าย → คืนทั้งไดเรกทอรี + รายการที่ปัดตก
  *  isAdmin = ก้อนนี้เซ็นด้วย ADMIN_TOKEN ถูกต้อง (เครื่องของ Super Admin) · adminReady = สคริปต์ตั้ง ADMIN_TOKEN แล้ว */
-function _syncMembers(installId, incoming, now, isAdmin, adminReady) {
+/** คีย์เชิญในรูปมาตรฐาน: ตัวพิมพ์ใหญ่ ตัดขีด/ช่องว่าง */
+function _normInvite(k) { return String(k == null ? '' : k).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function _inviteHash(k) { return _signWith('invite:' + _normInvite(k), INVITE_SALT); }
+function _invitesSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(INVITES_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(INVITES_SHEET);
+    sh.appendRow(INVITE_COLS);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function _readInvites(sh) {
+  var last = sh.getLastRow();
+  var vals = last >= 2 ? sh.getRange(2, 1, last - 1, INVITE_COLS.length).getValues() : [];
+  var out = [];
+  vals.forEach(function (v) {
+    var h = String(v[0] == null ? '' : v[0]).trim();
+    if (!h) return;
+    out.push({ key_hash: h, hint: String(v[1] == null ? '' : v[1]), label: String(v[2] == null ? '' : v[2]),
+               created_at: _isoText(v[3]), machine_id: String(v[4] == null ? '' : v[4]),
+               username: String(v[5] == null ? '' : v[5]), used_at: _isoText(v[6]), revoked: Number(v[7]) ? 1 : 0 });
+  });
+  return out;
+}
+function _writeInvites(sh, list) {
+  var out = list.map(function (r) {
+    return [_safeStr(r.key_hash), _safeStr(r.hint), _safeStr(r.label), "'" + r.created_at, _safeStr(r.machine_id),
+            _safeStr(r.username), r.used_at ? "'" + r.used_at : '', r.revoked ? 1 : 0];
+  });
+  var prevLast = sh.getLastRow();
+  if (out.length) sh.getRange(2, 1, out.length, INVITE_COLS.length).setValues(out);
+  if (prevLast > out.length + 1) sh.getRange(out.length + 2, 1, prevLast - out.length - 1, INVITE_COLS.length).clearContent();
+}
+function _invitePublic(r) {
+  return { id: r.key_hash.slice(0, 12), hint: r.hint, label: r.label, created_at: r.created_at,
+           machine_id: r.machine_id ? r.machine_id.slice(0, 8) : '', username: r.username, used_at: r.used_at,
+           revoked: r.revoked ? 1 : 0 };
+}
+/** จัดการคีย์เชิญ — เรียกได้เฉพาะก้อนที่เซ็นด้วย ADMIN_TOKEN · op: list | create | revoke */
+function _invitesAdmin(data, now) {
+  var sh = _invitesSheet();
+  var list = _readInvites(sh);
+  var op = String(data.op || 'list');
+  var changed = false, added = 0;
+  if (op === 'create') {
+    var items = (Array.isArray(data.items) ? data.items : []).slice(0, 100);
+    // โควตานับเฉพาะคีย์ที่ยังรอใช้ (ไม่ถูกใช้ ไม่ถูกยกเลิก) · เกินโควตา = ไม่เพิ่มเลยสักคีย์ (ไม่มีคีย์กำพร้าที่เครื่องผู้ดูแลไม่รู้จัก)
+    var live = list.filter(function (r) { return !r.revoked && !r.used_at; }).length;
+    if (live + items.length > MAX_INVITES) {
+      return { ok: false, error: 'คีย์เชิญที่ยังไม่ถูกใช้มีมากเกินโควตา (' + MAX_INVITES + ') — ยกเลิกคีย์ที่ไม่ใช้ก่อน' };
+    }
+    items.forEach(function (it) {
+      if (!it || typeof it !== 'object') return;
+      var h = String(it.key_hash == null ? '' : it.key_hash).toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(h)) return;
+      if (list.some(function (r) { return r.key_hash === h; })) return;
+      list.push({ key_hash: h, hint: String(it.hint == null ? '' : it.hint).replace(/[^A-Z0-9]/g, '').slice(0, 4),
+                  label: String(it.label == null ? '' : it.label).slice(0, 80), created_at: _isoText(now).slice(0, 19),
+                  machine_id: '', username: '', used_at: '', revoked: 0 });
+      added++; changed = true;
+    });
+  } else if (op === 'revoke') {
+    var id = String(data.id == null ? '' : data.id).toLowerCase();
+    if (/^[0-9a-f]{12,64}$/.test(id)) {
+      list.forEach(function (r) {
+        if (r.key_hash.slice(0, id.length) === id && !r.revoked) { r.revoked = 1; changed = true; }
+      });
+    }
+  }
+  if (changed) _writeInvites(sh, list);
+  return { ok: true, added: added, invites: list.map(_invitePublic) };
+}
+/** ตรวจคีย์เชิญของคำขอสมัคร — คืน {ok, row} หรือ {ok:false, reason}
+ *  invite = ไม่รู้จักคีย์/ถูกยกเลิก/ข้อมูลเครื่องไม่ครบ · invite_used = คีย์ถูกใช้ไปแล้ว · invite_machine = เครื่องนี้ใช้คีย์อื่นไปแล้ว */
+function _inviteCheck(list, invite, username) {
+  var mid = String((invite && invite.machine_id) == null ? '' : invite.machine_id).toLowerCase();
+  var key = _normInvite(invite && invite.key);
+  if (key.length < 12 || !/^[0-9a-f]{16,64}$/.test(mid)) return { ok: false, reason: 'invite' };
+  var h = _inviteHash(key), row = null;
+  list.forEach(function (r) { if (_safeEqual(r.key_hash, h)) row = r; });
+  if (!row || row.revoked) return { ok: false, reason: 'invite' };
+  if (row.used_at) {
+    return (row.machine_id === mid && row.username === username)
+      ? { ok: true, row: row, again: true } : { ok: false, reason: 'invite_used' };
+  }
+  var other = list.some(function (r) { return r !== row && !r.revoked && r.used_at && r.machine_id === mid; });
+  if (other) return { ok: false, reason: 'invite_machine' };
+  return { ok: true, row: row, machine_id: mid };
+}
+
+function _syncMembers(installId, incoming, now, isAdmin, adminReady, invite) {
   var sh = _membersSheet();
   var map = _readMembers(sh);
   // ไดเรกทอรีว่าง = เครื่องแรกขององค์กรกำลังตั้งค่า — v3.10.0: ถ้าสคริปต์ตั้ง ADMIN_TOKEN แล้ว ก้อนแรกต้องเซ็นผู้ดูแลด้วย
@@ -242,6 +339,11 @@ function _syncMembers(installId, incoming, now, isAdmin, adminReady) {
   var bootstrap = Object.keys(map).length === 0 && (isAdmin || !adminReady);
   var nowText = _isoText(now);
   var applied = 0, rejected = [];
+  // v3.18.0: คำขอสมัครที่แนบคีย์เชิญ — คีย์ถูกต้อง = เปิดใช้งานทันทีเป็นสมาชิกธรรมดา (ไม่ต้องรออนุมัติ)
+  var hasInvite = !!(invite && typeof invite === 'object' && invite.key);
+  var invSheet = hasInvite ? _invitesSheet() : null;
+  var invList = hasInvite ? _readInvites(invSheet) : [];
+  var invChanged = false;
   (incoming || []).forEach(function (m) {
     if (!m || typeof m !== 'object') return;
     var u = String(m.username == null ? '' : m.username).trim();
@@ -249,6 +351,12 @@ function _syncMembers(installId, incoming, now, isAdmin, adminReady) {
     var cur = map[u] || null;
     var cand = _memberCandidate(m, u, cur, nowText);
     var base = Number(m.rev) || 0;
+    if (hasInvite && !isAdmin && cur && !cur.deleted && cur.active && cur.role !== 'super_admin'
+        && cur.password_hash === cand.password_hash && cur.salt === cand.salt) {
+      // ส่งคำขอเดิมซ้ำ (คำตอบรอบก่อนไปไม่ถึงเครื่อง) — คีย์นี้ผูกกับเครื่องนี้+ชื่อนี้อยู่แล้ว = สำเร็จไปแล้ว ไม่ต้องทำอะไร
+      var again = _inviteCheck(invList, invite, u);
+      if (again.ok && again.again) return;
+    }
     // เลขรุ่นที่เครื่องลูกเห็นล่าสุดต้องตรงกับของกลาง — ไม่ตรง = มีเครื่องอื่นแก้ไปก่อน → ของกลางชนะ (ไม่ดูนาฬิกาใคร)
     if (cur && base !== cur.rev) { rejected.push({ username: u, reason: 'conflict' }); return; }
     if (cur && _sameContent(cur, cand)) return;        // ไม่มีอะไรเปลี่ยน — ไม่เพิ่มรุ่น
@@ -259,7 +367,18 @@ function _syncMembers(installId, incoming, now, isAdmin, adminReady) {
       var selfService = !!cur && !cur.deleted && cur.role !== 'super_admin' && !cur.pending && !cand.deleted
         && _sameFields(cur, cand, _PROTECTED) && !!cand.password_hash && !!cand.salt;
       var selfRegister = !cur && _isSelfRegistration(cand);
-      if (selfRegister && _pendingCount(map) >= MAX_PENDING) { rejected.push({ username: u, reason: 'full' }); return; }
+      var invited = null;
+      if (selfRegister && hasInvite) {
+        invited = _inviteCheck(invList, invite, u);
+        if (!invited.ok) { rejected.push({ username: u, reason: invited.reason }); return; }
+        cand.active = 1; cand.pending = 0;              // คีย์ถูก → ใช้งานได้ทันที (บทบาท/สิทธิ์ยังเป็นสมาชิกธรรมดา)
+        if (!invited.again) {
+          invited.row.machine_id = invited.machine_id; invited.row.username = u; invited.row.used_at = nowText.slice(0, 19);
+          invChanged = true;
+        }
+        // invited.again ตรงนี้ = คีย์ผูกกับเครื่องนี้+ชื่อนี้แล้วแต่ยังไม่มีแถวสมาชิก (รอบก่อนล้มกลางคัน) → สร้างแถวให้ครบ
+      }
+      if (selfRegister && !invited && _pendingCount(map) >= MAX_PENDING) { rejected.push({ username: u, reason: 'full' }); return; }
       if (!selfService && !selfRegister) { rejected.push({ username: u, reason: 'auth' }); return; }
     }
     // ห้ามทำให้ไม่เหลือ Super Admin ที่เปิดใช้งานเลย
@@ -286,6 +405,8 @@ function _syncMembers(installId, incoming, now, isAdmin, adminReady) {
     if (out.length) sh.getRange(2, 1, out.length, MEMBER_COLS.length).setValues(out);
     if (prevLast > out.length + 1) sh.getRange(out.length + 2, 1, prevLast - out.length - 1, MEMBER_COLS.length).clearContent();
   }
+  // v3.18.0: บันทึก 'คีย์ถูกใช้' หลังเขียนสมาชิกสำเร็จเท่านั้น — เขียนสมาชิกล้ม = คีย์ยังไม่ถูกกิน สมัครซ้ำได้
+  if (invChanged) _writeInvites(invSheet, invList);
   return {
     applied: applied, rejected: rejected,
     members: all.map(function (r) {
@@ -670,9 +791,19 @@ function _doPostLocked(e) {
 
     // v3.7.0: ไดเรกทอรีสมาชิกกลาง — ก้อนนี้ไม่มี rows/users จึงไม่แตะตัวเลขและสถานะ
     if (data.kind === 'members' && Array.isArray(data.members)) {
-      var ms = _syncMembers(data.install_id, data.members, now, isAdmin, adminReady);
+      var ms = _syncMembers(data.install_id, data.members, now, isAdmin, adminReady, data.invite);
       return _json({ ok: true, ver: HUB_SCRIPT_VERSION, kind: 'members', applied: ms.applied, rejected: ms.rejected,
                      admin: isAdmin, admin_ready: adminReady, members: ms.members });
+    }
+    // v3.18.0: คีย์เชิญ — สร้าง/ดู/ยกเลิก ต้องเซ็นด้วย ADMIN_TOKEN เท่านั้น (การใช้คีย์สมัครอยู่ในก้อน members)
+    if (data.kind === 'invites') {
+      if (!isAdmin) {
+        return _json({ ok: false, ver: HUB_SCRIPT_VERSION, kind: 'invites', admin: false, admin_ready: adminReady,
+                       error: 'การจัดการคีย์เชิญต้องมาจาก Super Admin ที่ผูกสิทธิ์ผู้ดูแลศูนย์กลางแล้ว' });
+      }
+      var iv = _invitesAdmin(data, now);
+      iv.ver = HUB_SCRIPT_VERSION; iv.kind = 'invites'; iv.admin = true; iv.admin_ready = adminReady;
+      return _json(iv);
     }
     // v3.9.0: สมุดกองกลางกลาง — ตอบส่วนต่างตั้งแต่ rev ที่เครื่องนั้นเคยรับ (after) + รายการที่มันเพิ่งส่ง
     if (data.kind === 'ledger' && Array.isArray(data.entries)) {
