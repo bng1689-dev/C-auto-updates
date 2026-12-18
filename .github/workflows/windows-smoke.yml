@@ -54,9 +54,9 @@ jobs:
         run: |
           $d = (Get-ChildItem dist_oneclick -Directory | Where-Object Name -like "CRIMES_AUTO_Setup_v*").FullName
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent -ResetSuperadmin
-          if ($LASTEXITCODE -eq 0) { Write-Host "ควรถูกปฏิเสธ"; exit 1 }
-          if (Test-Path "$env:LOCALAPPDATA\CRIMES-AUTO\app") { Write-Host "ไม่ควรมีอะไรถูกติดตั้ง"; exit 1 }
-          Write-Host "ถูกปฏิเสธตามที่ควร (exit $LASTEXITCODE)"; exit 0
+          if ($LASTEXITCODE -eq 0) { Write-Host "expected refusal"; exit 1 }
+          if (Test-Path "$env:LOCALAPPDATA\CRIMES-AUTO\app") { Write-Host "nothing should be installed"; exit 1 }
+          Write-Host "refused as expected (exit $LASTEXITCODE)"; exit 0
       - name: ชุด 1 คลิก — ติดตั้งจริงโดยไม่ใส่รหัส
         shell: powershell
         run: |
@@ -65,14 +65,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:TEMP\CRIMES-AUTO-install.log" -ErrorAction SilentlyContinue; exit 1 }
           $i = "$env:LOCALAPPDATA\CRIMES-AUTO"
           foreach ($f in @("app\VERSION", "app\desktop.py", "app\frontend\static\sounds\session-end-th.wav", "app\backend\seed_account.json", "runtime\pythonw.exe")) {
-            if (-not (Test-Path (Join-Path $i $f))) { Write-Host "ขาดไฟล์ $f"; exit 1 }
+            if (-not (Test-Path (Join-Path $i $f))) { Write-Host "missing file $f"; exit 1 }
           }
-          Write-Host "ติดตั้งสำเร็จ: $(Get-Content "$i\app\VERSION")"; exit 0
+          Write-Host "installed: $(Get-Content "$i\app\VERSION")"; exit 0
       - name: ตรวจโปรแกรมที่ติดตั้งบน Windows จริง (หน้าต่าง · Chromium · เสียง · รหัสประจำเครื่อง)
         shell: powershell
         run: |
-          # จอของเครื่อง CI ตั้งต้น 1024×768 (แคบเกินแบ่ง) — ตั้งเป็น 1920×1080 ให้ได้ตรวจการแบ่งจอจริง
-          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { Write-Host "ตั้งความละเอียดจอไม่ได้: $_" }
+          # CI screen defaults to 1024x768 (too narrow to split) - use 1920x1080 so the split is really exercised
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { Write-Host "could not set display resolution: $_" }
           $i = "$env:LOCALAPPDATA\CRIMES-AUTO"
           $env:PYTHONIOENCODING = "utf-8"
           & "$i\runtime\python.exe" tests\windows_smoke.py "$i\app"
@@ -83,9 +83,9 @@ jobs:
           $d = (Get-ChildItem dist_gated -Directory | Where-Object Name -like "CRIMES_AUTO_Setup_v*").FullName
           Copy-Item "$((Get-ChildItem dist_oneclick -Directory | Where-Object Name -like 'CRIMES_AUTO_Setup_v*').FullName)\browsers" "$d\browsers" -Recurse -Force
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent -Password "wrong-password"
-          if ($LASTEXITCODE -eq 0) { Write-Host "รหัสผิดควรถูกปฏิเสธ"; exit 1 }
+          if ($LASTEXITCODE -eq 0) { Write-Host "wrong password must be refused"; exit 1 }
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent
-          if ($LASTEXITCODE -eq 0) { Write-Host "ชุดปกติที่ไม่ใส่รหัสควรถูกปฏิเสธ"; exit 1 }
+          if ($LASTEXITCODE -eq 0) { Write-Host "gated package without a password must be refused"; exit 1 }
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent -Password "$env:SMOKE_GATE"
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:TEMP\CRIMES-AUTO-install.log" -ErrorAction SilentlyContinue; exit 1 }
-          Write-Host "ชุดปกติ: รหัสผิด/ไม่ใส่ถูกปฏิเสธ · รหัสถูกติดตั้งได้"; exit 0
+          Write-Host "gated package: wrong/missing password refused, right password installs"; exit 0
