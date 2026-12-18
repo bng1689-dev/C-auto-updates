@@ -268,7 +268,7 @@ def main():
     os.environ[bi.ENV_HUB] = "unit-test-hub-token-0123456789"
     out1 = TMP / "dist_oneclick"
     rc = bi.main(["--out", str(out1), "--one-click", "--skip-browsers", "--skip-runtime", "--no-zip"])
-    d1 = out1 / "CRIMES_AUTO_Setup_v5.0.0"
+    d1 = out1 / "CRIMES_AUTO_Setup_OneClick_v5.0.0"
     m1 = json.loads((d1 / "install.json").read_text(encoding="utf-8"))
     check("--one-click สร้างได้โดยไม่ต้องมีรหัสเริ่มติดตั้ง", rc == 0 and d1.is_dir())
     check("install.json: ไม่มี gate · one_click=true", "gate" not in m1 and m1.get("one_click") is True, str(m1))

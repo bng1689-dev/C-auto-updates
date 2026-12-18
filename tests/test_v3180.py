@@ -756,6 +756,49 @@ def test_invites(c):
           and c.post("/api/hub/invites/revoke", json={"id": id3}).status_code == 403)
     c.post("/api/logout")
 
+    print("สคริปต์รุ่นเก่ากับการจัดการคีย์ · โควตาคีย์")
+    real_post = hub._post
+    # สคริปต์รุ่นก่อน 3.18.0 ไม่รู้จักก้อน invites: รับเป็นก้อนตัวเลขแล้วสะท้อน kind กลับมา (ok:true ไม่มี invites)
+    hub._post = lambda url, payload, tok, admin_token=None, timeout=None: {"ok": True, "ver": "3.11.0", "stored": 0,
+                                                                          "kind": payload.get("kind")}
+    try:
+        for op, kw in (("list", {}), ("create", {"items": [{"key_hash": "ab" * 32, "hint": "ABCD"}]})):
+            res = hub.invites_admin(URL, TOKEN, ADMIN, op=op, **kw)
+            check(f"สคริปต์รุ่นเก่า + {op} คีย์ → บอกให้อัปเดตสคริปต์ (ไม่ใช่รายการว่าง/โควตาเต็ม)",
+                  res.get("ok") is False and res.get("old_hub") is True and "3.18.0" in res.get("error", ""), str(res))
+    finally:
+        hub._post = real_post
+    lst = hub.invites_admin(URL, TOKEN, ADMIN, op="list")["invites"]
+    live = len([i for i in lst if not i["revoked"] and not i["used_at"]])
+    cap = 2000                                           # MAX_INVITES ใน tools/hub_gas.js
+    check("(เตรียม) โควตาในสคริปต์ = 2000", "var MAX_INVITES = 2000;" in (HERE.parent / "tools" / "hub_gas.js").read_text(encoding="utf-8"))
+    n = 0
+
+    def batch(k):
+        nonlocal n
+        items = [{"key_hash": hub.invite_hash(f"QUOTA{n + i:011d}"), "hint": "QQQQ", "label": "quota"} for i in range(k)]
+        n += k
+        return hub.invites_admin(URL, TOKEN, ADMIN, op="create", items=items)
+    need = cap - 5 - live                                # เติมจนเหลือที่ว่าง 5 คีย์
+    while need > 0:
+        k = min(100, need)
+        r = batch(k)
+        if not (r.get("ok") and r.get("added") == k):
+            check("(เตรียม) เติมคีย์จนเกือบเต็มโควตา", False, str(r)[:200])
+            break
+        need -= k
+    before = len(hub.invites_admin(URL, TOKEN, ADMIN, op="list")["invites"])
+    r = batch(10)
+    after_list = hub.invites_admin(URL, TOKEN, ADMIN, op="list")["invites"]
+    check("สร้างเกินโควตา → ปฏิเสธทั้งชุด บอกเหตุ และไม่มีคีย์ถูกเพิ่มแม้แต่คีย์เดียว",
+          r.get("ok") is False and "โควตา" in r.get("error", "") and len(after_list) == before, f"{r} {before}->{len(after_list)}")
+    for i in [x for x in after_list if x["label"] == "quota" and not x["revoked"]][:5]:
+        hub.invites_admin(URL, TOKEN, ADMIN, op="revoke", invite_id=i["id"])
+    r = batch(10)
+    check("ยกเลิกคีย์ที่ไม่ใช้ → โควตาว่างคืน สร้างชุดใหม่ได้ครบ", r.get("ok") is True and r.get("added") == 10, str(r)[:200])
+    r = batch(1)
+    check("เต็มโควตาพอดีแล้ว → คีย์ถัดไปถูกปฏิเสธ", r.get("ok") is False, str(r)[:200])
+
 
 def main():
     test_split()

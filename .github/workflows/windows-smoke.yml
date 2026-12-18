@@ -52,7 +52,7 @@ jobs:
       - name: ชุด 1 คลิก — โหมดกู้รหัส Superadmin ต้องถูกปฏิเสธ
         shell: powershell
         run: |
-          $d = (Get-ChildItem dist_oneclick -Directory | Where-Object Name -like "CRIMES_AUTO_Setup_v*").FullName
+          $d = (Get-ChildItem dist_oneclick -Directory | Where-Object Name -like "CRIMES_AUTO_Setup_OneClick_v*").FullName
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent -ResetSuperadmin
           if ($LASTEXITCODE -eq 0) { Write-Host "expected refusal"; exit 1 }
           if (Test-Path "$env:LOCALAPPDATA\CRIMES-AUTO\app") { Write-Host "nothing should be installed"; exit 1 }
@@ -60,7 +60,7 @@ jobs:
       - name: ชุด 1 คลิก — ติดตั้งจริงโดยไม่ใส่รหัส
         shell: powershell
         run: |
-          $d = (Get-ChildItem dist_oneclick -Directory | Where-Object Name -like "CRIMES_AUTO_Setup_v*").FullName
+          $d = (Get-ChildItem dist_oneclick -Directory | Where-Object Name -like "CRIMES_AUTO_Setup_OneClick_v*").FullName
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:TEMP\CRIMES-AUTO-install.log" -ErrorAction SilentlyContinue; exit 1 }
           $i = "$env:LOCALAPPDATA\CRIMES-AUTO"
@@ -81,7 +81,7 @@ jobs:
         shell: powershell
         run: |
           $d = (Get-ChildItem dist_gated -Directory | Where-Object Name -like "CRIMES_AUTO_Setup_v*").FullName
-          Copy-Item "$((Get-ChildItem dist_oneclick -Directory | Where-Object Name -like 'CRIMES_AUTO_Setup_v*').FullName)\browsers" "$d\browsers" -Recurse -Force
+          Copy-Item "$((Get-ChildItem dist_oneclick -Directory | Where-Object Name -like 'CRIMES_AUTO_Setup_OneClick_v*').FullName)\browsers" "$d\browsers" -Recurse -Force
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent -Password "wrong-password"
           if ($LASTEXITCODE -eq 0) { Write-Host "wrong password must be refused"; exit 1 }
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\Install.ps1" -Silent

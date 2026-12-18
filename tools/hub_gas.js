@@ -392,6 +392,10 @@ function _syncMembers(installId, incoming, now, isAdmin, adminReady, invite) {
     applied++;
   });
   var all = Object.keys(map).sort().map(function (k) { return map[k]; });
+  // v3.18.0: จอง 'คีย์ถูกใช้' ก่อนเขียนสมาชิก — ถ้าเขียนสมาชิกล้มหลังจากนี้ คีย์ยังผูกกับเครื่อง+ชื่อเดิม
+  // และการส่งซ้ำจากเครื่องเดิม/ชื่อเดิมจะสร้างบัญชีให้ครบ (ทาง invited.again ด้านบน) · ลำดับกลับกันจะเปิดช่องให้
+  // บัญชีถูกเปิดแล้วแต่คีย์ยังว่าง = คีย์เดียวเปิดได้สองบัญชี (รีวิว PR #64)
+  if (invChanged) _writeInvites(invSheet, invList);
   if (applied) {
     // เวลาเก็บเป็นข้อความเสมอ (นำหน้าด้วย ' กัน Sheet แปลงเป็น Date) · แฮช/salt ผ่าน _safeStr ด้วย — ห้ามกลายเป็นสูตร
     var out = all.map(function (r) {
@@ -405,8 +409,6 @@ function _syncMembers(installId, incoming, now, isAdmin, adminReady, invite) {
     if (out.length) sh.getRange(2, 1, out.length, MEMBER_COLS.length).setValues(out);
     if (prevLast > out.length + 1) sh.getRange(out.length + 2, 1, prevLast - out.length - 1, MEMBER_COLS.length).clearContent();
   }
-  // v3.18.0: บันทึก 'คีย์ถูกใช้' หลังเขียนสมาชิกสำเร็จเท่านั้น — เขียนสมาชิกล้ม = คีย์ยังไม่ถูกกิน สมัครซ้ำได้
-  if (invChanged) _writeInvites(invSheet, invList);
   return {
     applied: applied, rejected: rejected,
     members: all.map(function (r) {

@@ -506,7 +506,8 @@ def main(argv=None):
         sys.exit(f"{ENV_HUB} สั้นเกินไป (อย่างน้อย 8 ตัว)")
 
     out_root = Path(args.out)
-    dist = out_root / f"CRIMES_AUTO_Setup_v{version}"
+    # v3.18.0: ชุด 1 คลิกใช้ชื่อต่างจากชุดปกติ — สร้างทั้งสองแบบของรุ่นเดียวกันลงโฟลเดอร์เดียวกันได้โดยไม่ทับกัน
+    dist = out_root / (f"CRIMES_AUTO_Setup_OneClick_v{version}" if args.one_click else f"CRIMES_AUTO_Setup_v{version}")
     cache = out_root / ".cache"
     if dist.exists():
         shutil.rmtree(dist)
